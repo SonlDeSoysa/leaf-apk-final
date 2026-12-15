@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Generate Crash-Free K2401 Car App
+      - name: Generate 100% Pure Native K2401 Car Launcher
         run: |
           mkdir -p app/src/main/java/com/sonal/leafaze0launcher
 
@@ -58,8 +58,8 @@ jobs:
                   applicationId "com.sonal.leafaze0launcher"
                   minSdk 21
                   targetSdk 28
-                  versionCode 8
-                  versionName "8.0-K2401"
+                  versionCode 7
+                  versionName "7.0-Native"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -91,9 +91,12 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
+                      android:launchMode="singleTask"
                       android:screenOrientation="landscape">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.HOME" />
+                          <category android:name="android.intent.category.DEFAULT" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
@@ -199,6 +202,7 @@ jobs:
                       setPadding(16, 12, 16, 12)
                   }
 
+                  // 1. TOP BAR
                   val topBar = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -251,6 +255,7 @@ jobs:
                   topBar.addView(tvObdBadge)
                   root.addView(topBar)
 
+                  // 2. MAIN WORKSPACE
                   val mainRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
@@ -259,6 +264,7 @@ jobs:
                       }
                   }
 
+                  // LEFT PANEL
                   val leftPanel = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       background = cardBg("#0D1522", "#1E293B", 14f)
@@ -309,6 +315,7 @@ jobs:
                   loadSavedCarBitmap()
                   leftPanel.addView(ivCarPhoto)
 
+                  // TELEMETRY BOX (SOC | GPS SPEED | RANGE)
                   val teleRow = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -392,6 +399,7 @@ jobs:
                   leftPanel.addView(tvFooterInfo)
                   mainRow.addView(leftPanel)
 
+                  // RIGHT PANEL (4 LARGE TILES: LEAFSPY, FM RADIO, NAVIGATION, BLUETOOTH)
                   val rightPanel = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.55f)
@@ -416,6 +424,7 @@ jobs:
                   mainRow.addView(rightPanel)
                   root.addView(mainRow)
 
+                  // 3. BOTTOM BAR
                   val bottomBar = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       gravity = Gravity.CENTER_VERTICAL
@@ -478,7 +487,7 @@ jobs:
                       speakSafe("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
                       startGpsSpeedTracker()
                       startWifiObd2Poller()
-                  }, 1500)
+                  }, 1200)
               }
 
               private fun makeAppTile(title: String, sub: String, accentHex: String, pkg: String, rightMargin: Boolean): LinearLayout {
@@ -543,6 +552,7 @@ jobs:
                           return
                       }
                   }
+                  // Draw sleek fallback Nissan Leaf silhouette bitmap
                   val bmp = Bitmap.createBitmap(460, 140, Bitmap.Config.ARGB_8888)
                   val c = Canvas(bmp)
                   val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -861,6 +871,8 @@ jobs:
                   try { bgExecutor.shutdownNow() } catch (e: Throwable) {}
                   super.onDestroy()
               }
+
+              override fun onBackPressed() { }
           }
           EOF
 
