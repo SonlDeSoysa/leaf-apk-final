@@ -79,10 +79,16 @@
         }
 
         .badge-eco {
-            color: #10b981;
-            border-color: #065f46;
-            background-color: #06241b;
+            color: #38bdf8;
+            border-color: #0284c7;
+            background-color: #082032;
             cursor: pointer;
+        }
+
+        .badge-connected {
+            color: #10b981 !important;
+            border-color: #059669 !important;
+            background-color: #06241b !important;
         }
 
         .btn-voice {
@@ -130,8 +136,8 @@
             background-color: #152033;
             border: 1px solid #38bdf8;
             color: #38bdf8;
-            padding: 3px 8px;
-            border-radius: 5px;
+            padding: 4px 9px;
+            border-radius: 6px;
             font-size: 10px;
             font-weight: 800;
             cursor: pointer;
@@ -147,6 +153,7 @@
             position: relative;
             overflow: hidden;
             margin: 2px 0;
+            cursor: pointer;
         }
 
         #leafCarCanvas {
@@ -155,6 +162,24 @@
             object-fit: contain;
             display: block;
             transform: scale(1.06);
+        }
+
+        .charging-pill {
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            background-color: #064e3b;
+            border: 1px solid #10b981;
+            color: #34d399;
+            font-size: 10px;
+            font-weight: 900;
+            padding: 3px 8px;
+            border-radius: 6px;
+            display: none;
+        }
+
+        .charging-pill.active {
+            display: inline-block;
         }
 
         .telemetry-row {
@@ -410,6 +435,12 @@
             white-space: nowrap;
         }
 
+        .btn-drawer-primary {
+            background-color: #0c2d48;
+            border: 1px solid #38bdf8;
+            color: #38bdf8;
+        }
+
         /* TOAST BANNER */
         .toast-banner {
             position: fixed;
@@ -435,11 +466,11 @@
         .modal-overlay {
             position: fixed;
             inset: 0;
-            background-color: rgba(3, 6, 12, 0.94);
+            background-color: rgba(3, 6, 12, 0.95);
             display: none;
             align-items: center;
             justify-content: center;
-            padding: 14px;
+            padding: 12px;
             z-index: 100;
         }
 
@@ -452,33 +483,46 @@
             border: 2px solid #38bdf8;
             border-radius: 14px;
             width: 100%;
-            max-width: 780px;
-            max-height: 90vh;
+            max-width: 880px;
+            height: 88vh;
             display: flex;
             flex-direction: column;
             overflow: hidden;
         }
 
         .modal-header {
-            padding: 12px 16px;
+            padding: 10px 16px;
             background-color: #080d17;
             border-bottom: 1px solid #1e293b;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 10px;
         }
 
         .modal-header h3 {
             font-size: 14px;
             font-weight: 900;
             color: #38bdf8;
+            white-space: nowrap;
+        }
+
+        .app-search-input {
+            background-color: #152033;
+            border: 1px solid #334155;
+            color: #ffffff;
+            padding: 6px 12px;
+            border-radius: 7px;
+            font-size: 12px;
+            width: 240px;
+            outline: none;
         }
 
         .btn-close {
             background-color: #1e293b;
             border: 1px solid #334155;
             color: #ffffff;
-            padding: 5px 12px;
+            padding: 6px 14px;
             border-radius: 7px;
             font-size: 12px;
             font-weight: 800;
@@ -486,8 +530,9 @@
         }
 
         .modal-body {
-            padding: 14px 16px;
+            padding: 12px 16px;
             overflow-y: auto;
+            flex: 1;
             display: flex;
             flex-direction: column;
             gap: 12px;
@@ -496,7 +541,7 @@
 
         .apps-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(5, 1fr);
             gap: 10px;
         }
 
@@ -504,12 +549,36 @@
             background-color: #152033;
             border: 1px solid #293548;
             color: #f8fafc;
-            padding: 14px 10px;
+            padding: 10px 6px;
             border-radius: 10px;
-            font-size: 13px;
+            font-size: 11px;
             font-weight: 800;
             cursor: pointer;
             text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            overflow: hidden;
+        }
+
+        .mini-app-btn:active {
+            border-color: #38bdf8;
+            background-color: #1e2e4a;
+        }
+
+        .mini-app-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 9px;
+            object-fit: contain;
+        }
+
+        .mini-app-label {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
         }
     </style>
 </head>
@@ -519,13 +588,13 @@
         <!-- 1. TOP STATUS BAR -->
         <header class="top-bar">
             <div class="clock-group">
-                <span id="clockTime" class="clock-time">21:18</span>
+                <span id="clockTime" class="clock-time">21:43</span>
                 <span id="clockDate" class="clock-date">Tue, Dec 15 • Wadduwa</span>
             </div>
 
             <div class="badges-group">
                 <button class="btn-voice" onclick="speakWelcome(true)">🔊 Welcome Voice</button>
-                <span class="badge badge-eco" id="wifiObdBadge" onclick="toggleWifiObd()">Wi-Fi OBD2 • READY</span>
+                <span class="badge badge-eco" id="wifiObdBadge" onclick="connectObdNow()">Wi-Fi OBD2 • TAP TO SYNC</span>
             </div>
         </header>
 
@@ -535,20 +604,21 @@
             <section class="left-panel">
                 <div class="car-header-bar">
                     <span style="color:#f8fafc;">SONAL'S NISSAN LEAF</span>
-                    <button class="btn-photo-pick" onclick="document.getElementById('carPhotoInput').click()">📷 Car Photo</button>
+                    <button class="btn-photo-pick" onclick="triggerCarPhotoPicker()">📷 Car Photo</button>
                     <input type="file" id="carPhotoInput" accept="image/*" style="display:none;" onchange="handleManualCarPhoto(event)">
-                    <span id="gpsStatusLabel" style="color:#38bdf8;">GPS • 0 KM/H</span>
+                    <span id="gpsStatusLabel" style="color:#38bdf8;">GPS • READY</span>
                 </div>
 
                 <!-- Background-Removed Real Photo Canvas -->
-                <div class="car-photo-stage">
+                <div class="car-photo-stage" onclick="triggerCarPhotoPicker()" title="Tap to select your Nissan Leaf photo">
                     <canvas id="leafCarCanvas"></canvas>
+                    <span id="chargingBadge" class="charging-pill">⚡ CHARGING ACTIVE</span>
                 </div>
 
                 <!-- Live GPS Speedometer + SOC & Range Readout -->
                 <div class="telemetry-row" id="telemetryRow">
                     <div>
-                        <span class="metric-label">Manual / OBD SOC</span>
+                        <span class="metric-label" id="socSourceLabel">Manual / OBD SOC</span>
                         <span id="socDisplay" class="soc-value">80</span><span class="unit-text">%</span>
                     </div>
 
@@ -571,17 +641,17 @@
                 <div class="leaf-bars" id="leafBars"></div>
 
                 <!-- Slider & Quick SOC Presets -->
-                <input type="range" id="socSlider" min="5" max="100" value="80" oninput="updateRange(this.value)">
+                <input type="range" id="socSlider" min="5" max="100" value="80" oninput="updateRange(this.value, false)">
                 <div class="preset-row">
-                    <button class="btn-preset" onclick="updateRange(30)">30% Low</button>
-                    <button class="btn-preset" onclick="updateRange(80)">80% Daily</button>
-                    <button class="btn-preset" onclick="updateRange(100)">100% Trip</button>
+                    <button class="btn-preset" onclick="updateRange(30, false)">30% Low</button>
+                    <button class="btn-preset" onclick="updateRange(80, false)">80% Daily</button>
+                    <button class="btn-preset" onclick="updateRange(100, false)">100% Trip</button>
                 </div>
 
-                <!-- Wi-Fi OBD2 & Battery Info Footer (No CANBUS Required) -->
+                <!-- Wi-Fi OBD2 & Battery Info Footer -->
                 <div class="bms-footer">
-                    <span>Pack: <strong>32kWh S-Volt</strong></span>
-                    <span>OBD: <strong>192.168.0.10</strong></span>
+                    <span>Pack: <strong id="sohDisplay">32kWh S-Volt</strong></span>
+                    <span>OBD: <strong id="obdStatusText">192.168.0.10</strong></span>
                     <span>Usable: <strong id="kwhDisplay">23.1 kWh</strong></span>
                 </div>
             </section>
@@ -621,593 +691,4 @@
                     <span class="tile-badge">GPS NAV</span>
                     <div class="app-icon-box">
                         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2">
-                            <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.5"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <div class="app-title">Maps</div>
-                        <div class="app-sub">Google Maps Navigation</div>
-                    </div>
-                </div>
-
-                <!-- Tile 4: Bluetooth -->
-                <div class="app-tile" onclick="launchAndroidApp('com.android.bluetooth', 'Bluetooth Handsfree & Audio')">
-                    <span class="tile-badge">BT AUDIO</span>
-                    <div class="app-icon-box">
-                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.3">
-                            <path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <div class="app-title">Bluetooth</div>
-                        <div class="app-sub">Handsfree Calls & Music</div>
-                    </div>
-                </div>
-            </section>
-        </main>
-
-        <!-- 3. BOTTOM CHARGER & SYSTEM BAR -->
-        <footer class="bottom-bar">
-            <div class="charger-status" id="bottomChargerInfo" onclick="launchAndroidApp('lk.chargenet.app', 'ChargeNET Panadura CHAdeMO')">
-                ● ChargeNET / Panadura CHAdeMO (4.2 km) • Tap to Route
-            </div>
-            <div class="bottom-actions">
-                <button class="btn-drawer" onclick="cycleCharger()">Next Charger</button>
-                <button class="btn-drawer" onclick="launchAndroidApp('com.android.settings', 'Player Settings')">Settings</button>
-                <button class="btn-drawer" onclick="openModal('appsModal')">All Apps</button>
-            </div>
-        </footer>
-    </div>
-
-    <!-- TOAST BANNER -->
-    <div id="toastBanner" class="toast-banner"></div>
-
-    <!-- MODAL 1: ALL APPS DRAWER -->
-    <div id="appsModal" class="modal-overlay">
-        <div class="modal-card">
-            <div class="modal-header">
-                <h3>All Installed Head Unit Apps</h3>
-                <button class="btn-close" onclick="closeModal('appsModal')">Close</button>
-            </div>
-            <div class="modal-body">
-                <div class="apps-grid">
-                    <button class="mini-app-btn" onclick="launchAndroidApp('com.Turbo3.Leaf_Spy_Pro', 'LeafSpy Pro')">LeafSpy Pro</button>
-                    <button class="mini-app-btn" onclick="launchAndroidApp('com.google.android.apps.maps', 'Google Maps')">Google Maps</button>
-                    <button class="mini-app-btn" onclick="openFmRadio(); closeModal('appsModal');">FM Radio</button>
-                    <button class="mini-app-btn" onclick="launchAndroidApp('com.android.bluetooth', 'Bluetooth')">Bluetooth</button>
-                    <button class="mini-app-btn" onclick="launchAndroidApp('android.settings.WIFI_SETTINGS', 'Wi-Fi OBD2 Settings')">Wi-Fi OBD2</button>
-                    <button class="mini-app-btn" onclick="launchAndroidApp('com.android.settings', 'Android Settings')">Settings</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        var wifiObdConnected = false;
-        var radioPlaying = false;
-        var chargerIdx = 0;
-        var toastTimer = null;
-        var welcomeSpoken = false;
-        var speedSimTimer = null;
-        var currentRoadLimit = 60;
-        var lastLimitFetchTime = 0;
-        var lastAlarmTime = 0;
-
-        var chargers = [
-            "● ChargeNET / Panadura CHAdeMO (4.2 km) • Tap to Route",
-            "● eMotion Fast DC / Kalutara North (8.5 km) • Tap to Route",
-            "● Galle Rd Type-2 AC / Wadduwa Town (1.4 km) • Tap to Route"
-        ];
-
-        /* 1. REAL CAR PHOTO LOADER + AUTOMATIC WHITE BACKGROUND REMOVER */
-        function processImageCutout(img) {
-            var canvas = document.getElementById('leafCarCanvas');
-            if (!canvas) return;
-            var ctx = canvas.getContext('2d');
-
-            canvas.width = img.naturalWidth || 640;
-            canvas.height = img.naturalHeight || 280;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-            try {
-                var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                var data = imgData.data;
-                var w = canvas.width;
-                var h = canvas.height;
-                var visited = new Uint8Array(w * h);
-                var stack = [];
-
-                function pushIfWhite(x, y) {
-                    if (x < 0 || x >= w || y < 0 || y >= h) return;
-                    var idx = y * w + x;
-                    if (visited[idx]) return;
-                    var p = idx * 4;
-                    var r = data[p], g = data[p + 1], b = data[p + 2];
-                    if (r > 220 && g > 220 && b > 220) {
-                        visited[idx] = 1;
-                        stack.push(idx);
-                    }
-                }
-
-                for (var x = 0; x < w; x++) {
-                    pushIfWhite(x, 0);
-                    pushIfWhite(x, h - 1);
-                }
-                for (var y = 0; y < h; y++) {
-                    pushIfWhite(0, y);
-                    pushIfWhite(w - 1, y);
-                }
-
-                while (stack.length > 0) {
-                    var curr = stack.pop();
-                    var cx = curr % w;
-                    var cy = (curr - cx) / w;
-                    var p = curr * 4;
-                    data[p + 3] = 0;
-
-                    pushIfWhite(cx + 1, cy);
-                    pushIfWhite(cx - 1, cy);
-                    pushIfWhite(cx, cy + 1);
-                    pushIfWhite(cx, cy - 1);
-                }
-
-                // Auto-Trim / Crop empty transparent margins so the car fills the maximum size
-                var minX = w, minY = h, maxX = 0, maxY = 0;
-                var foundPixel = false;
-                for (var y = 0; y < h; y++) {
-                    for (var x = 0; x < w; x++) {
-                        if (data[(y * w + x) * 4 + 3] > 25) {
-                            if (x < minX) minX = x;
-                            if (x > maxX) maxX = x;
-                            if (y < minY) minY = y;
-                            if (y > maxY) maxY = y;
-                            foundPixel = true;
-                        }
-                    }
-                }
-
-                ctx.putImageData(imgData, 0, 0);
-
-                if (foundPixel && maxX > minX && maxY > minY) {
-                    var cropW = maxX - minX + 1;
-                    var cropH = maxY - minY + 1;
-                    var trimmed = ctx.getImageData(minX, minY, cropW, cropH);
-                    canvas.width = cropW;
-                    canvas.height = cropH;
-                    ctx.putImageData(trimmed, 0, 0);
-                }
-            } catch (e) {}
-        }
-
-        function handleManualCarPhoto(event) {
-            var file = event.target.files && event.target.files[0];
-            if (!file) return;
-            var reader = new FileReader();
-            reader.onload = function(e) {
-                var dataUrl = e.target.result;
-                try {
-                    localStorage.setItem('sonal_leaf_photo_v1', dataUrl);
-                } catch (err) {}
-                var img = new Image();
-                img.onload = function() {
-                    processImageCutout(img);
-                    showToast('Nissan Leaf Photo Updated!');
-                };
-                img.src = dataUrl;
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function loadAndCutoutLeafPhoto() {
-            var canvas = document.getElementById('leafCarCanvas');
-            if (!canvas) return;
-            var ctx = canvas.getContext('2d');
-
-            try {
-                var savedPhoto = localStorage.getItem('sonal_leaf_photo_v1');
-                if (savedPhoto) {
-                    var savedImg = new Image();
-                    savedImg.onload = function() { processImageCutout(savedImg); };
-                    savedImg.src = savedPhoto;
-                    return;
-                }
-            } catch (e) {}
-
-            var img = new Image();
-            var sources = ["leaf_car.png", "image_57b305.jpg", "image_57ab40.jpg"];
-            var srcIndex = 0;
-
-            img.onload = function() {
-                processImageCutout(img);
-            };
-
-            img.onerror = function() {
-                srcIndex++;
-                if (srcIndex < sources.length) {
-                    img.src = sources[srcIndex];
-                } else {
-                    drawCleanFallbackLeaf(canvas, ctx);
-                }
-            };
-
-            img.src = sources[0];
-        }
-
-        function drawCleanFallbackLeaf(canvas, ctx) {
-            canvas.width = 460;
-            canvas.height = 135;
-            ctx.clearRect(0, 0, 460, 135);
-            ctx.fillStyle = "rgba(0,0,0,0.65)";
-            ctx.beginPath();
-            ctx.ellipse(230, 123, 190, 5, 0, 0, Math.PI * 2);
-            ctx.fill();
-            var grad = ctx.createLinearGradient(30, 30, 420, 105);
-            grad.addColorStop(0, "#1e293b");
-            grad.addColorStop(0.5, "#0f172a");
-            grad.addColorStop(1, "#020617");
-            ctx.fillStyle = grad;
-            ctx.strokeStyle = "#475569";
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(22, 96);
-            ctx.quadraticCurveTo(20, 76, 34, 69);
-            ctx.lineTo(88, 62);
-            ctx.lineTo(158, 34);
-            ctx.quadraticCurveTo(250, 26, 346, 34);
-            ctx.lineTo(388, 38);
-            ctx.lineTo(418, 58);
-            ctx.quadraticCurveTo(437, 74, 434, 96);
-            ctx.lineTo(430, 105);
-            ctx.lineTo(32, 105);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = "#1e293b";
-            ctx.beginPath();
-            ctx.moveTo(160, 60);
-            ctx.lineTo(164, 43);
-            ctx.lineTo(254, 34);
-            ctx.lineTo(252, 60);
-            ctx.closePath();
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(260, 60);
-            ctx.lineTo(262, 34);
-            ctx.lineTo(346, 39);
-            ctx.lineTo(340, 60);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = "#38bdf8";
-            ctx.beginPath();
-            ctx.moveTo(35, 69);
-            ctx.lineTo(92, 59);
-            ctx.lineTo(44, 72);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillRect(386, 40, 6, 22);
-            [115, 375].forEach(function(wx) {
-                ctx.fillStyle = "#06080d";
-                ctx.beginPath();
-                ctx.arc(wx, 105, 22, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = "#cbd5e1";
-                ctx.beginPath();
-                ctx.arc(wx, 105, 14, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = "#1e293b";
-                ctx.beginPath();
-                ctx.arc(wx, 105, 6, 0, Math.PI * 2);
-                ctx.fill();
-            });
-        }
-
-        function showToast(msg) {
-            var banner = document.getElementById('toastBanner');
-            if (!banner) return;
-            banner.textContent = msg;
-            banner.classList.add('show');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(function() {
-                banner.classList.remove('show');
-            }, 3000);
-        }
-
-        function playStartupChime() {
-            try {
-                var AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
-                var ctx = new AudioCtx();
-                if (ctx.state === 'suspended') {
-                    ctx.resume();
-                }
-                var notes = [784, 1046.5, 784, 1046.5];
-                notes.forEach(function(freq, i) {
-                    var osc = ctx.createOscillator();
-                    var gain = ctx.createGain();
-                    osc.type = 'triangle';
-                    var startTime = ctx.currentTime + (i * 0.22);
-                    osc.frequency.setValueAtTime(freq, startTime);
-                    gain.gain.setValueAtTime(0.28, startTime);
-                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.19);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start(startTime);
-                    osc.stop(startTime + 0.20);
-                });
-            } catch (e) {}
-        }
-
-        function playOverspeedAlarm() {
-            var now = Date.now();
-            if (now - lastAlarmTime < 2200) return;
-            lastAlarmTime = now;
-            try {
-                var AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
-                var ctx = new AudioCtx();
-                [880, 1100, 880].forEach(function(freq, idx) {
-                    var osc = ctx.createOscillator();
-                    var gain = ctx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(freq, ctx.currentTime + (idx * 0.12));
-                    gain.gain.setValueAtTime(0.14, ctx.currentTime + (idx * 0.12));
-                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (idx * 0.12) + 0.11);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start(ctx.currentTime + (idx * 0.12));
-                    osc.stop(ctx.currentTime + (idx * 0.12) + 0.12);
-                });
-            } catch (e) {}
-        }
-
-        function speakWelcome(isManual) {
-            var phrase = "Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.";
-            showToast("🔔 " + phrase);
-            playStartupChime();
-
-            setTimeout(function() {
-                if (window.AndroidCar && typeof window.AndroidCar.speak === 'function') {
-                    window.AndroidCar.speak(phrase);
-                    welcomeSpoken = true;
-                    return;
-                }
-
-                if ('speechSynthesis' in window) {
-                    try {
-                        window.speechSynthesis.cancel();
-                        var msg = new SpeechSynthesisUtterance(phrase);
-                        msg.lang = 'en-US';
-                        msg.rate = 0.95;
-                        msg.pitch = 1.0;
-                        msg.onstart = function() { welcomeSpoken = true; };
-                        window.speechSynthesis.speak(msg);
-                    } catch (e) {}
-                }
-            }, 950);
-        }
-
-        function openFmRadio() {
-            radioPlaying = !radioPlaying;
-            var badge = document.getElementById('radioBadge');
-            var sub = document.getElementById('radioTileSub');
-            if (radioPlaying) {
-                if (badge) { badge.textContent = 'FM ACTIVE'; badge.style.color = '#10b981'; }
-                if (sub) sub.textContent = 'Head Unit FM Tuner Active';
-                launchAndroidApp('com.android.fmradio', 'FM Radio Tuner');
-            } else {
-                if (badge) { badge.textContent = 'TUNER'; badge.style.color = '#38bdf8'; }
-                if (sub) sub.textContent = 'Head Unit FM / Dilmith FM';
-                showToast('FM Radio Standby');
-            }
-        }
-
-        function cycleSpeedLimit() {
-            var limits = [40, 50, 60, 70, 100];
-            var nextIdx = (limits.indexOf(currentRoadLimit) + 1) % limits.length;
-            currentRoadLimit = limits[nextIdx];
-            var badge = document.getElementById('roadLimitBadge');
-            if (badge) badge.textContent = currentRoadLimit;
-            showToast('Road Speed Limit Set: ' + currentRoadLimit + ' km/h');
-        }
-
-        function fetchMapRoadSpeedLimit(lat, lon) {
-            var now = Date.now();
-            if (now - lastLimitFetchTime < 25000) return;
-            lastLimitFetchTime = now;
-
-            var query = '[out:json][timeout:5];way(around:45,' + lat + ',' + lon + ')["maxspeed"];out tags 1;';
-            fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query))
-                .then(function(res) { return res.json(); })
-                .then(function(data) {
-                    if (data && data.elements && data.elements.length > 0 && data.elements[0].tags.maxspeed) {
-                        var parsed = parseInt(data.elements[0].tags.maxspeed, 10);
-                        if (!isNaN(parsed) && parsed > 10) {
-                            currentRoadLimit = parsed;
-                            var badge = document.getElementById('roadLimitBadge');
-                            if (badge) badge.textContent = currentRoadLimit;
-                            showToast('Map Road Limit Detected: ' + currentRoadLimit + ' km/h');
-                        }
-                    }
-                })
-                .catch(function() {});
-        }
-
-        function updateGpsSpeed(kmh) {
-            var speed = Math.max(0, Math.round(kmh || 0));
-            var speedEl = document.getElementById('gpsSpeedDisplay');
-            var statusEl = document.getElementById('gpsStatusLabel');
-            var rowEl = document.getElementById('telemetryRow');
-            var isOver = speed > currentRoadLimit;
-
-            if (speedEl) {
-                speedEl.textContent = speed;
-                speedEl.style.color = isOver ? '#ef4444' : (speed > 0 ? '#10b981' : '#38bdf8');
-            }
-            if (rowEl) {
-                if (isOver) rowEl.classList.add('overspeed-active');
-                else rowEl.classList.remove('overspeed-active');
-            }
-            if (statusEl) {
-                if (isOver) {
-                    statusEl.textContent = '⚠ OVERSPEED (' + speed + '/' + currentRoadLimit + ')';
-                    statusEl.style.color = '#ef4444';
-                    playOverspeedAlarm();
-                    showToast('⚠ Slow Down! Speed Limit is ' + currentRoadLimit + ' km/h');
-                } else {
-                    statusEl.textContent = speed > 0 ? ('GPS • ' + speed + ' KM/H') : 'GPS • 0 KM/H';
-                    statusEl.style.color = '#38bdf8';
-                }
-            }
-        }
-
-        function initGpsTracker() {
-            if ('geolocation' in navigator) {
-                navigator.geolocation.watchPosition(
-                    function(pos) {
-                        if (pos.coords && pos.coords.latitude && pos.coords.longitude) {
-                            fetchMapRoadSpeedLimit(pos.coords.latitude, pos.coords.longitude);
-                        }
-                        if (speedSimTimer) return;
-                        var mps = pos.coords.speed;
-                        var kmh = (mps !== null && !isNaN(mps)) ? (mps * 3.6) : 0;
-                        updateGpsSpeed(kmh);
-                    },
-                    function() {
-                        var statusEl = document.getElementById('gpsStatusLabel');
-                        if (statusEl) statusEl.textContent = 'GPS STANDBY (TAP SPEED)';
-                    },
-                    { enableHighAccuracy: true, maximumAge: 1000, timeout: 5000 }
-                );
-            }
-        }
-
-        function toggleSpeedSim() {
-            var modeEl = document.getElementById('gpsModeLabel');
-            if (speedSimTimer) {
-                clearInterval(speedSimTimer);
-                speedSimTimer = null;
-                if (modeEl) modeEl.textContent = 'GPS Speed';
-                updateGpsSpeed(0);
-                showToast('GPS Demo Stopped');
-            } else {
-                var demoSpeed = 48;
-                if (modeEl) modeEl.textContent = 'GPS Demo';
-                showToast('Testing GPS Speed & Overspeed Alarm...');
-                updateGpsSpeed(demoSpeed);
-                speedSimTimer = setInterval(function() {
-                    demoSpeed += 7;
-                    if (demoSpeed > currentRoadLimit + 18) demoSpeed = 45;
-                    updateGpsSpeed(demoSpeed);
-                }, 1100);
-            }
-        }
-
-        window.addEventListener('load', function() {
-            loadAndCutoutLeafPhoto();
-            setTimeout(function() { speakWelcome(false); }, 400);
-        });
-
-        document.addEventListener('touchstart', function firstTouchSpeak() {
-            if (!welcomeSpoken) {
-                speakWelcome(false);
-                welcomeSpoken = true;
-            }
-            document.removeEventListener('touchstart', firstTouchSpeak);
-        }, { passive: true });
-
-        document.addEventListener('click', function firstClickSpeak() {
-            if (!welcomeSpoken) {
-                speakWelcome(false);
-                welcomeSpoken = true;
-            }
-            document.removeEventListener('click', firstClickSpeak);
-        });
-
-        function updateClock() {
-            var now = new Date();
-            var h = String(now.getHours()).padStart(2, '0');
-            var m = String(now.getMinutes()).padStart(2, '0');
-            document.getElementById('clockTime').textContent = h + ':' + m;
-            var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-            var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            document.getElementById('clockDate').textContent =
-                days[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate() + ' • Wadduwa';
-        }
-
-        function renderLeafBars(soc) {
-            var container = document.getElementById('leafBars');
-            if (!container) return;
-            var activeBars = Math.round((soc / 100) * 12);
-            var html = '';
-            for (var i = 1; i <= 12; i++) {
-                var cls = 'l-bar';
-                if (i <= activeBars) {
-                    if (soc <= 30) cls += ' on-amber';
-                    else if (i <= 9) cls += ' on-cyan';
-                    else cls += ' on-green';
-                }
-                html += '<div class="' + cls + '"></div>';
-            }
-            container.innerHTML = html;
-        }
-
-        function updateRange(socVal) {
-            var soc = parseInt(socVal, 10);
-            document.getElementById('socSlider').value = soc;
-            document.getElementById('socDisplay').textContent = soc;
-
-            var usableKwh = (soc / 100) * 28.85;
-            var eff = 7.8;
-            var estRange = Math.round(usableKwh * eff);
-
-            document.getElementById('effDisplay').textContent = eff.toFixed(1);
-            document.getElementById('rangeDisplay').textContent = estRange;
-            document.getElementById('kwhDisplay').textContent = usableKwh.toFixed(1) + ' kWh';
-            document.getElementById('socDisplay').style.color = soc <= 30 ? '#f59e0b' : '#10b981';
-            renderLeafBars(soc);
-        }
-
-        function toggleWifiObd() {
-            wifiObdConnected = !wifiObdConnected;
-            var badge = document.getElementById('wifiObdBadge');
-            if (wifiObdConnected) {
-                badge.textContent = 'Wi-Fi OBD2 • 192.168.0.10';
-                badge.style.color = '#10b981';
-                showToast('Opening Wi-Fi Settings for OBD2 Dongle...');
-                launchAndroidApp('android.settings.WIFI_SETTINGS', 'Wi-Fi OBD2 Settings');
-            } else {
-                badge.textContent = 'Wi-Fi OBD2 • READY';
-                badge.style.color = '#38bdf8';
-            }
-        }
-
-        function cycleCharger() {
-            chargerIdx = (chargerIdx + 1) % chargers.length;
-            document.getElementById('bottomChargerInfo').textContent = chargers[chargerIdx];
-        }
-
-        function launchAndroidApp(pkg, label) {
-            showToast('Opening ' + label + '...');
-            if (window.AndroidCar && typeof window.AndroidCar.openApp === 'function') {
-                window.AndroidCar.openApp(pkg);
-            }
-        }
-
-        function openModal(id) {
-            var el = document.getElementById(id);
-            if (el) el.classList.add('open');
-        }
-
-        function closeModal(id) {
-            var el = document.getElementById(id);
-            if (el) el.classList.remove('open');
-        }
-
-        updateClock();
-        updateRange(80);
-        initGpsTracker();
-        setInterval(updateClock, 15000);
-    </script>
-</body>
-</html>
+                            <path d="M12 21s-6-5.3-6
