@@ -11,10 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Auto-Generate K2401 Android 13 Safe Project
+      - name: Generate Crash-Free K2401 Car App
         run: |
           mkdir -p app/src/main/java/com/sonal/leafaze0launcher
-          mkdir -p app/src/main/assets
 
           cat << 'EOF' > gradle.properties
           android.useAndroidX=true
@@ -59,8 +58,8 @@ jobs:
                   applicationId "com.sonal.leafaze0launcher"
                   minSdk 21
                   targetSdk 28
-                  versionCode 6
-                  versionName "6.0-K2401"
+                  versionCode 8
+                  versionName "8.0-K2401"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -92,540 +91,14 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
-                      android:launchMode="singleTask"
                       android:screenOrientation="landscape">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.HOME" />
-                          <category android:name="android.intent.category.DEFAULT" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
               </application>
           </manifest>
-          EOF
-
-          cat << 'EOF' > app/src/main/assets/index.html
-          <!DOCTYPE html>
-          <html lang="en">
-          <head>
-              <meta charset="UTF-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-              <title>Sonal's Nissan Leaf AZE0 Launcher</title>
-              <style>
-                  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
-                  html, body { width: 100%; height: 100%; background-color: #05080e; color: #f8fafc; font-family: sans-serif; overflow: hidden; }
-                  .launcher-shell { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 14px; background-color: #070c14; }
-                  .top-bar { display: flex; justify-content: space-between; align-items: center; background-color: #0b111c; border: 1px solid #1e293b; border-radius: 10px; padding: 6px 14px; min-height: 44px; }
-                  .clock-group { display: flex; align-items: baseline; gap: 10px; }
-                  .clock-time { font-size: 22px; font-weight: 900; color: #ffffff; }
-                  .clock-date { font-size: 12px; font-weight: 700; color: #38bdf8; }
-                  .badges-group { display: flex; align-items: center; gap: 8px; }
-                  .badge { padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 800; border: 1px solid #1e293b; background-color: #111827; }
-                  .badge-eco { color: #38bdf8; border-color: #0284c7; background-color: #082032; cursor: pointer; }
-                  .badge-connected { color: #10b981 !important; border-color: #059669 !important; background-color: #06241b !important; }
-                  .btn-voice { background-color: #0c2d48; color: #38bdf8; border: 1px solid #0284c7; padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; }
-                  .main-workspace { flex: 1; display: flex; gap: 12px; margin: 10px 0; overflow: hidden; }
-                  .left-panel { width: 45%; background-color: #0d1522; border: 1px solid #1e293b; border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
-                  .car-header-bar { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #94a3b8; }
-                  .btn-photo-pick { background-color: #152033; border: 1px solid #38bdf8; color: #38bdf8; padding: 4px 9px; border-radius: 6px; font-size: 10px; font-weight: 800; cursor: pointer; }
-                  .car-photo-stage { width: 100%; height: 158px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; margin: 2px 0; cursor: pointer; }
-                  #leafCarCanvas, #leafCarImg { width: 100%; height: 154px; object-fit: contain; display: block; }
-                  #leafCarImg { display: none; }
-                  .charging-pill { position: absolute; bottom: 4px; right: 4px; background-color: #064e3b; border: 1px solid #10b981; color: #34d399; font-size: 10px; font-weight: 900; padding: 3px 8px; border-radius: 6px; display: none; }
-                  .charging-pill.active { display: inline-block; }
-                  .telemetry-row { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: center; background-color: #070b12; border: 1px solid #1e293b; border-radius: 10px; padding: 6px 10px; }
-                  .metric-label { font-size: 9px; color: #94a3b8; text-transform: uppercase; font-weight: 800; display: block; margin-bottom: 2px; }
-                  .soc-value { font-size: 28px; font-weight: 900; color: #10b981; line-height: 1; }
-                  .gps-speed-box { border-left: 1px solid #1e293b; border-right: 1px solid #1e293b; text-align: center; padding: 0 6px; cursor: pointer; }
-                  .gps-speed-val { font-size: 38px; font-weight: 900; color: #38bdf8; line-height: 1; }
-                  .speed-limit-pill { display: inline-flex; align-items: center; justify-content: center; background-color: #ffffff; color: #05080e; border: 3px solid #ef4444; border-radius: 50%; width: 30px; height: 30px; font-size: 11px; font-weight: 900; cursor: pointer; }
-                  .overspeed-active { background-color: #450a0a !important; border-color: #ef4444 !important; }
-                  .range-value { font-size: 28px; font-weight: 900; color: #ffffff; line-height: 1; }
-                  .unit-text { font-size: 11px; color: #38bdf8; font-weight: 800; }
-                  .leaf-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 10px; }
-                  .l-bar { background-color: #1e293b; border-radius: 2px; }
-                  .l-bar.on-green { background-color: #10b981; }
-                  .l-bar.on-cyan { background-color: #38bdf8; }
-                  .l-bar.on-amber { background-color: #f59e0b; }
-                  input[type="range"] { width: 100%; height: 18px; background: #1e293b; border-radius: 6px; outline: none; -webkit-appearance: none; }
-                  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 18px; background: #38bdf8; border-radius: 5px; cursor: pointer; }
-                  .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-                  .btn-preset { background-color: #152033; border: 1px solid #293548; color: #e2e8f0; padding: 5px 4px; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; }
-                  .btn-preset:active { background-color: #38bdf8; color: #05080e; }
-                  .bms-footer { background-color: #060a11; border: 1px solid #1e293b; border-radius: 8px; padding: 5px 10px; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: #cbd5e1; }
-                  .bms-footer strong { color: #38bdf8; }
-                  .right-panel { width: 55%; display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); gap: 12px; }
-                  .app-tile { background-color: #101929; border: 1px solid #243247; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; cursor: pointer; text-align: center; position: relative; }
-                  .app-tile:active { border-color: #38bdf8; background-color: #18263d; }
-                  .tile-badge { position: absolute; top: 10px; right: 10px; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background-color: #070b12; color: #38bdf8; border: 1px solid #1e293b; }
-                  .app-icon-box { width: 52px; height: 52px; border-radius: 13px; display: flex; align-items: center; justify-content: center; background-color: #0a101a; border: 1px solid #2c3e57; }
-                  .app-title { font-size: 18px; font-weight: 900; color: #ffffff; }
-                  .app-sub { font-size: 11px; color: #94a3b8; font-weight: 700; }
-                  .bottom-bar { display: flex; justify-content: space-between; align-items: center; background-color: #0b111c; border: 1px solid #1e293b; border-radius: 10px; padding: 6px 14px; min-height: 42px; gap: 10px; }
-                  .charger-status { font-size: 12px; font-weight: 800; color: #10b981; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-                  .bottom-actions { display: flex; gap: 8px; }
-                  .btn-drawer { background-color: #152033; border: 1px solid #293548; color: #f8fafc; padding: 6px 12px; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-                  .btn-drawer-primary { background-color: #0c2d48; border: 1px solid #38bdf8; color: #38bdf8; }
-                  .toast-banner { position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%); background-color: #082032; border: 1px solid #38bdf8; color: #38bdf8; padding: 8px 18px; border-radius: 8px; font-size: 12px; font-weight: 800; z-index: 90; display: none; }
-                  .toast-banner.show { display: block; }
-              </style>
-          </head>
-          <body>
-              <div class="launcher-shell">
-                  <header class="top-bar">
-                      <div class="clock-group">
-                          <span id="clockTime" class="clock-time">22:30</span>
-                          <span id="clockDate" class="clock-date">Tue, Dec 15 • Wadduwa</span>
-                      </div>
-                      <div class="badges-group">
-                          <button class="btn-voice" onclick="speakWelcome()">🔊 Welcome Voice</button>
-                          <span class="badge badge-eco" id="wifiObdBadge" onclick="connectObdNow()">Wi-Fi OBD2 • TAP TO SYNC</span>
-                      </div>
-                  </header>
-
-                  <main class="main-workspace">
-                      <section class="left-panel">
-                          <div class="car-header-bar">
-                              <span style="color:#f8fafc;">SONAL'S NISSAN LEAF</span>
-                              <button class="btn-photo-pick" onclick="triggerCarPhotoPicker()">📷 Car Photo</button>
-                              <span id="gpsStatusLabel" style="color:#38bdf8;">GPS • READY</span>
-                          </div>
-
-                          <div class="car-photo-stage" onclick="triggerCarPhotoPicker()">
-                              <canvas id="leafCarCanvas"></canvas>
-                              <img id="leafCarImg" alt="Sonal's Nissan Leaf">
-                              <span id="chargingBadge" class="charging-pill">⚡ CHARGING ACTIVE</span>
-                          </div>
-
-                          <div class="telemetry-row" id="telemetryRow">
-                              <div>
-                                  <span class="metric-label" id="socSourceLabel">Manual / OBD SOC</span>
-                                  <span id="socDisplay" class="soc-value">80</span><span class="unit-text">%</span>
-                              </div>
-                              <div class="gps-speed-box" onclick="toggleSpeedSim()">
-                                  <span class="metric-label" id="gpsModeLabel">GPS Speed</span>
-                                  <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
-                                      <span id="gpsSpeedDisplay" class="gps-speed-val">0</span>
-                                      <span id="roadLimitBadge" class="speed-limit-pill" onclick="event.stopPropagation(); cycleSpeedLimit();">60</span>
-                                  </div>
-                                  <span class="unit-text" style="display:block; font-size:10px;">km/h • Map Limit</span>
-                              </div>
-                              <div style="text-align: right;">
-                                  <span class="metric-label">Est. Range (<span id="effDisplay">7.8</span>)</span>
-                                  <span id="rangeDisplay" class="range-value">180</span><span class="unit-text">km</span>
-                              </div>
-                          </div>
-
-                          <div class="leaf-bars" id="leafBars"></div>
-
-                          <input type="range" id="socSlider" min="5" max="100" value="80" oninput="updateRange(this.value, false)">
-                          <div class="preset-row">
-                              <button class="btn-preset" onclick="updateRange(30, false)">30% Low</button>
-                              <button class="btn-preset" onclick="updateRange(80, false)">80% Daily</button>
-                              <button class="btn-preset" onclick="updateRange(100, false)">100% Trip</button>
-                          </div>
-
-                          <div class="bms-footer">
-                              <span>Pack: <strong id="sohDisplay">32kWh S-Volt</strong></span>
-                              <span>OBD: <strong id="obdStatusText">192.168.0.10</strong></span>
-                              <span>Usable: <strong id="kwhDisplay">23.1 kWh</strong></span>
-                          </div>
-                      </section>
-
-                      <section class="right-panel">
-                          <div class="app-tile" onclick="launchAndroidApp('com.Turbo3.Leaf_Spy_Pro', 'LeafSpy Pro')">
-                              <span class="tile-badge">WI-FI OBD2</span>
-                              <div class="app-icon-box">
-                                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2">
-                                      <rect x="2" y="7" width="18" height="11" rx="2"/><path d="M22 11v3M7 11v3M11 11v3M15 11v3"/>
-                                  </svg>
-                              </div>
-                              <div>
-                                  <div class="app-title">LeafSpy Pro</div>
-                                  <div class="app-sub">Wi-Fi ELM327 (32kWh S-Volt)</div>
-                              </div>
-                          </div>
-
-                          <div class="app-tile" onclick="openFmRadio()">
-                              <span class="tile-badge" id="radioBadge">TUNER</span>
-                              <div class="app-icon-box">
-                                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2.2">
-                                      <rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8L17 3"/><circle cx="8" cy="14" r="2"/><path d="M13 12h5M13 16h5"/>
-                                  </svg>
-                              </div>
-                              <div>
-                                  <div class="app-title">FM Radio</div>
-                                  <div class="app-sub" id="radioTileSub">Head Unit FM / Dilmith FM</div>
-                              </div>
-                          </div>
-
-                          <div class="app-tile" onclick="launchAndroidApp('com.google.android.apps.maps', 'Google Maps')">
-                              <span class="tile-badge">GPS NAV</span>
-                              <div class="app-icon-box">
-                                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2">
-                                      <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.5"/>
-                                  </svg>
-                              </div>
-                              <div>
-                                  <div class="app-title">Navigation</div>
-                                  <div class="app-sub">Google Maps GPS</div>
-                              </div>
-                          </div>
-
-                          <div class="app-tile" onclick="launchAndroidApp('com.android.bluetooth', 'Bluetooth')">
-                              <span class="tile-badge">BT AUDIO</span>
-                              <div class="app-icon-box">
-                                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.3">
-                                      <path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/>
-                                  </svg>
-                              </div>
-                              <div>
-                                  <div class="app-title">Bluetooth</div>
-                                  <div class="app-sub">Handsfree Calls & Music</div>
-                              </div>
-                          </div>
-                      </section>
-                  </main>
-
-                  <footer class="bottom-bar">
-                      <div class="charger-status" id="bottomChargerInfo" onclick="launchAndroidApp('lk.chargenet.app', 'ChargeNET Panadura')">
-                          ● ChargeNET / Panadura CHAdeMO (4.2 km) • Tap to Route
-                      </div>
-                      <div class="bottom-actions">
-                          <button class="btn-drawer" onclick="cycleCharger()">Next Charger</button>
-                          <button class="btn-drawer" onclick="launchAndroidApp('com.android.settings', 'Settings')">Settings</button>
-                          <button class="btn-drawer btn-drawer-primary" onclick="openNativeAllApps()">⊞ All Apps</button>
-                      </div>
-                  </footer>
-              </div>
-
-              <div id="toastBanner" class="toast-banner"></div>
-
-              <script>
-                  var radioPlaying = false;
-                  var chargerIdx = 0;
-                  var toastTimer = null;
-                  var speedSimTimer = null;
-                  var currentRoadLimit = 60;
-                  var lastLimitFetchTime = 0;
-                  var lastAlarmTime = 0;
-                  var lastRealObdTime = 0;
-
-                  var chargers = [
-                      "● ChargeNET / Panadura CHAdeMO (4.2 km) • Tap to Route",
-                      "● eMotion Fast DC / Kalutara North (8.5 km) • Tap to Route",
-                      "● Galle Rd Type-2 AC / Wadduwa Town (1.4 km) • Tap to Route"
-                  ];
-
-                  function openNativeAllApps() {
-                      if (window.AndroidCar && typeof window.AndroidCar.showAllAppsDialog === 'function') {
-                          window.AndroidCar.showAllAppsDialog();
-                      }
-                  }
-
-                  function triggerCarPhotoPicker() {
-                      if (window.AndroidCar && typeof window.AndroidCar.pickImage === 'function') {
-                          window.AndroidCar.pickImage();
-                      }
-                  }
-
-                  function onNativeImageSaved(fileUrl) {
-                      if (!fileUrl) return;
-                      try { localStorage.setItem('sonal_leaf_file_url', fileUrl); } catch (e) {}
-                      showSavedCarImage(fileUrl);
-                      showToast('Nissan Leaf Photo Updated!');
-                  }
-
-                  function showSavedCarImage(fileUrl) {
-                      var canvas = document.getElementById('leafCarCanvas');
-                      var img = document.getElementById('leafCarImg');
-                      if (!img) return;
-                      img.onload = function() {
-                          if (canvas) canvas.style.display = 'none';
-                          img.style.display = 'block';
-                      };
-                      img.onerror = function() {
-                          img.style.display = 'none';
-                          if (canvas) { canvas.style.display = 'block'; drawCleanFallbackLeaf(); }
-                      };
-                      img.src = fileUrl;
-                  }
-
-                  function drawCleanFallbackLeaf() {
-                      var canvas = document.getElementById('leafCarCanvas');
-                      if (!canvas) return;
-                      var ctx = canvas.getContext('2d');
-                      canvas.width = 460;
-                      canvas.height = 135;
-                      ctx.clearRect(0, 0, 460, 135);
-                      ctx.fillStyle = "rgba(0,0,0,0.65)";
-                      ctx.beginPath();
-                      ctx.ellipse(230, 123, 190, 5, 0, 0, Math.PI * 2);
-                      ctx.fill();
-                      var grad = ctx.createLinearGradient(30, 30, 420, 105);
-                      grad.addColorStop(0, "#1e293b");
-                      grad.addColorStop(0.5, "#0f172a");
-                      grad.addColorStop(1, "#020617");
-                      ctx.fillStyle = grad;
-                      ctx.strokeStyle = "#475569";
-                      ctx.lineWidth = 1.5;
-                      ctx.beginPath();
-                      ctx.moveTo(22, 96);
-                      ctx.quadraticCurveTo(20, 76, 34, 69);
-                      ctx.lineTo(88, 62);
-                      ctx.lineTo(158, 34);
-                      ctx.quadraticCurveTo(250, 26, 346, 34);
-                      ctx.lineTo(388, 38);
-                      ctx.lineTo(418, 58);
-                      ctx.quadraticCurveTo(437, 74, 434, 96);
-                      ctx.lineTo(430, 105);
-                      ctx.lineTo(32, 105);
-                      ctx.closePath();
-                      ctx.fill();
-                      ctx.stroke();
-                      ctx.fillStyle = "#1e293b";
-                      ctx.beginPath();
-                      ctx.moveTo(160, 60); ctx.lineTo(164, 43); ctx.lineTo(254, 34); ctx.lineTo(252, 60); ctx.closePath(); ctx.fill();
-                      ctx.beginPath();
-                      ctx.moveTo(260, 60); ctx.lineTo(262, 34); ctx.lineTo(346, 39); ctx.lineTo(340, 60); ctx.closePath(); ctx.fill();
-                      ctx.fillStyle = "#38bdf8";
-                      ctx.beginPath();
-                      ctx.moveTo(35, 69); ctx.lineTo(92, 59); ctx.lineTo(44, 72); ctx.closePath(); ctx.fill();
-                      ctx.fillRect(386, 40, 6, 22);
-                      [115, 375].forEach(function(wx) {
-                          ctx.fillStyle = "#06080d"; ctx.beginPath(); ctx.arc(wx, 105, 22, 0, Math.PI * 2); ctx.fill();
-                          ctx.fillStyle = "#cbd5e1"; ctx.beginPath(); ctx.arc(wx, 105, 14, 0, Math.PI * 2); ctx.fill();
-                          ctx.fillStyle = "#1e293b"; ctx.beginPath(); ctx.arc(wx, 105, 6, 0, Math.PI * 2); ctx.fill();
-                      });
-                  }
-
-                  function showToast(msg) {
-                      var banner = document.getElementById('toastBanner');
-                      if (!banner) return;
-                      banner.textContent = msg;
-                      banner.classList.add('show');
-                      clearTimeout(toastTimer);
-                      toastTimer = setTimeout(function() { banner.classList.remove('show'); }, 3500);
-                  }
-
-                  function speakWelcome() {
-                      var phrase = "Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.";
-                      showToast("🔔 " + phrase);
-                      if (window.AndroidCar && typeof window.AndroidCar.speak === 'function') {
-                          window.AndroidCar.speak(phrase);
-                      }
-                  }
-
-                  function connectObdNow() {
-                      showToast("Syncing Wi-Fi OBD2 (192.168.0.10:35000)...");
-                      if (window.AndroidCar && typeof window.AndroidCar.pollObdNow === 'function') {
-                          window.AndroidCar.pollObdNow();
-                      }
-                  }
-
-                  function updateObdLiveData(socPercent, isCharging, sohPercent, statusMsg) {
-                      var badge = document.getElementById('wifiObdBadge');
-                      var obdText = document.getElementById('obdStatusText');
-                      var srcLabel = document.getElementById('socSourceLabel');
-                      var chargePill = document.getElementById('chargingBadge');
-                      var sohEl = document.getElementById('sohDisplay');
-
-                      if (socPercent > 0 && socPercent <= 100) {
-                          lastRealObdTime = Date.now();
-                          updateRange(socPercent, true);
-                          if (srcLabel) srcLabel.textContent = isCharging ? '⚡ OBD2 CHARGING' : '● LIVE OBD2 SOC';
-                          if (badge) {
-                              badge.textContent = isCharging ? ('⚡ CHARGING • ' + Math.round(socPercent) + '%') : ('OBD2 LIVE • ' + Math.round(socPercent) + '%');
-                              badge.classList.add('badge-connected');
-                          }
-                          if (obdText) obdText.textContent = 'CONNECTED';
-                          if (sohPercent > 0 && sohEl) sohEl.textContent = '32kWh (' + Math.round(sohPercent) + '% SOH)';
-                          if (chargePill) {
-                              if (isCharging) chargePill.classList.add('active');
-                              else chargePill.classList.remove('active');
-                          }
-                      } else {
-                          if (badge && Date.now() - lastRealObdTime > 12000) {
-                              badge.textContent = statusMsg || 'Wi-Fi OBD2 • TAP TO SYNC';
-                              badge.classList.remove('badge-connected');
-                          }
-                          if (obdText && Date.now() - lastRealObdTime > 12000) obdText.textContent = '192.168.0.10';
-                      }
-                  }
-
-                  function playOverspeedAlarm() {
-                      var now = Date.now();
-                      if (now - lastAlarmTime < 2200) return;
-                      lastAlarmTime = now;
-                      if (window.AndroidCar && typeof window.AndroidCar.beepAlarm === 'function') {
-                          window.AndroidCar.beepAlarm();
-                      }
-                  }
-
-                  function cycleSpeedLimit() {
-                      var limits = [40, 50, 60, 70, 100];
-                      var nextIdx = (limits.indexOf(currentRoadLimit) + 1) % limits.length;
-                      currentRoadLimit = limits[nextIdx];
-                      var badge = document.getElementById('roadLimitBadge');
-                      if (badge) badge.textContent = currentRoadLimit;
-                      showToast('Speed Limit: ' + currentRoadLimit + ' km/h');
-                  }
-
-                  function fetchMapRoadSpeedLimit(lat, lon) {
-                      if (!lat || !lon) return;
-                      var now = Date.now();
-                      if (now - lastLimitFetchTime < 30000) return;
-                      lastLimitFetchTime = now;
-                      var query = '[out:json][timeout:5];way(around:45,' + lat + ',' + lon + ')["maxspeed"];out tags 1;';
-                      fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query))
-                          .then(function(res) { return res.json(); })
-                          .then(function(data) {
-                              if (data && data.elements && data.elements.length > 0 && data.elements[0].tags.maxspeed) {
-                                  var parsed = parseInt(data.elements[0].tags.maxspeed, 10);
-                                  if (!isNaN(parsed) && parsed > 10) {
-                                      currentRoadLimit = parsed;
-                                      var badge = document.getElementById('roadLimitBadge');
-                                      if (badge) badge.textContent = currentRoadLimit;
-                                  }
-                              }
-                          })
-                          .catch(function() {});
-                  }
-
-                  function updateGpsSpeed(kmh, lat, lon) {
-                      if (lat && lon) fetchMapRoadSpeedLimit(lat, lon);
-                      var speed = Math.max(0, Math.round(kmh || 0));
-                      var speedEl = document.getElementById('gpsSpeedDisplay');
-                      var statusEl = document.getElementById('gpsStatusLabel');
-                      var rowEl = document.getElementById('telemetryRow');
-                      var isOver = speed > currentRoadLimit;
-
-                      if (speedEl) {
-                          speedEl.textContent = speed;
-                          speedEl.style.color = isOver ? '#ef4444' : (speed > 0 ? '#10b981' : '#38bdf8');
-                      }
-                      if (rowEl) {
-                          if (isOver) rowEl.classList.add('overspeed-active');
-                          else rowEl.classList.remove('overspeed-active');
-                      }
-                      if (statusEl) {
-                          if (isOver) {
-                              statusEl.textContent = '⚠ OVERSPEED (' + speed + '/' + currentRoadLimit + ')';
-                              statusEl.style.color = '#ef4444';
-                              playOverspeedAlarm();
-                          } else {
-                              statusEl.textContent = speed > 0 ? ('GPS • ' + speed + ' KM/H') : 'GPS LOCKED • 0 KM/H';
-                              statusEl.style.color = '#10b981';
-                          }
-                      }
-                  }
-
-                  function toggleSpeedSim() {
-                      var modeEl = document.getElementById('gpsModeLabel');
-                      if (speedSimTimer) {
-                          clearInterval(speedSimTimer);
-                          speedSimTimer = null;
-                          if (modeEl) modeEl.textContent = 'GPS Speed';
-                          updateGpsSpeed(0);
-                          showToast('GPS Demo Stopped');
-                      } else {
-                          var demoSpeed = 48;
-                          if (modeEl) modeEl.textContent = 'GPS Demo';
-                          showToast('Testing GPS Speed...');
-                          updateGpsSpeed(demoSpeed);
-                          speedSimTimer = setInterval(function() {
-                              demoSpeed += 7;
-                              if (demoSpeed > currentRoadLimit + 18) demoSpeed = 45;
-                              updateGpsSpeed(demoSpeed);
-                          }, 1100);
-                      }
-                  }
-
-                  function openFmRadio() {
-                      radioPlaying = !radioPlaying;
-                      var badge = document.getElementById('radioBadge');
-                      var sub = document.getElementById('radioTileSub');
-                      if (radioPlaying) {
-                          if (badge) { badge.textContent = 'FM ACTIVE'; badge.style.color = '#10b981'; }
-                          if (sub) sub.textContent = 'Head Unit FM Tuner Active';
-                          launchAndroidApp('com.android.fmradio', 'FM Radio');
-                      } else {
-                          if (badge) { badge.textContent = 'TUNER'; badge.style.color = '#38bdf8'; }
-                          if (sub) sub.textContent = 'Head Unit FM / Dilmith FM';
-                      }
-                  }
-
-                  function updateClock() {
-                      var now = new Date();
-                      var h = String(now.getHours()).padStart(2, '0');
-                      var m = String(now.getMinutes()).padStart(2, '0');
-                      document.getElementById('clockTime').textContent = h + ':' + m;
-                      var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-                      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                      document.getElementById('clockDate').textContent = days[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate() + ' • Wadduwa';
-                  }
-
-                  function renderLeafBars(soc) {
-                      var container = document.getElementById('leafBars');
-                      if (!container) return;
-                      var activeBars = Math.round((soc / 100) * 12);
-                      var html = '';
-                      for (var i = 1; i <= 12; i++) {
-                          var cls = 'l-bar';
-                          if (i <= activeBars) {
-                              if (soc <= 30) cls += ' on-amber';
-                              else if (i <= 9) cls += ' on-cyan';
-                              else cls += ' on-green';
-                          }
-                          html += '<div class="' + cls + '"></div>';
-                      }
-                      container.innerHTML = html;
-                  }
-
-                  function updateRange(socVal, isFromObd) {
-                      var soc = Math.round(parseFloat(socVal));
-                      if (isNaN(soc)) return;
-                      document.getElementById('socSlider').value = soc;
-                      document.getElementById('socDisplay').textContent = soc;
-                      if (!isFromObd) {
-                          var srcLabel = document.getElementById('socSourceLabel');
-                          if (srcLabel) srcLabel.textContent = 'Manual / OBD SOC';
-                      }
-                      var usableKwh = (soc / 100) * 28.85;
-                      var eff = 7.8;
-                      var estRange = Math.round(usableKwh * eff);
-                      document.getElementById('effDisplay').textContent = eff.toFixed(1);
-                      document.getElementById('rangeDisplay').textContent = estRange;
-                      document.getElementById('kwhDisplay').textContent = usableKwh.toFixed(1) + ' kWh';
-                      document.getElementById('socDisplay').style.color = soc <= 30 ? '#f59e0b' : '#10b981';
-                      renderLeafBars(soc);
-                  }
-
-                  function cycleCharger() {
-                      chargerIdx = (chargerIdx + 1) % chargers.length;
-                      document.getElementById('bottomChargerInfo').textContent = chargers[chargerIdx];
-                  }
-
-                  function launchAndroidApp(pkg, label) {
-                      showToast('Opening ' + label + '...');
-                      if (window.AndroidCar && typeof window.AndroidCar.openApp === 'function') {
-                          window.AndroidCar.openApp(pkg);
-                      }
-                  }
-
-                  drawCleanFallbackLeaf();
-                  try {
-                      var savedUrl = localStorage.getItem('sonal_leaf_file_url');
-                      if (savedUrl) showSavedCarImage(savedUrl);
-                  } catch (e) {}
-
-                  updateClock();
-                  updateRange(80, false);
-                  setInterval(updateClock, 15000);
-              </script>
-          </body>
-          </html>
           EOF
 
           cat << 'EOF' > app/src/main/java/com/sonal/leafaze0launcher/MainActivity.kt
@@ -639,8 +112,12 @@ jobs:
           import android.content.pm.PackageManager
           import android.graphics.Bitmap
           import android.graphics.BitmapFactory
+          import android.graphics.Canvas
           import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.Typeface
           import android.graphics.drawable.Drawable
+          import android.graphics.drawable.GradientDrawable
           import android.location.Location
           import android.location.LocationListener
           import android.location.LocationManager
@@ -655,13 +132,12 @@ jobs:
           import android.view.Gravity
           import android.view.View
           import android.view.ViewGroup
-          import android.webkit.JavascriptInterface
-          import android.webkit.WebSettings
-          import android.webkit.WebView
           import android.widget.BaseAdapter
+          import android.widget.Button
           import android.widget.GridView
           import android.widget.ImageView
           import android.widget.LinearLayout
+          import android.widget.SeekBar
           import android.widget.TextView
           import android.widget.Toast
           import java.io.File
@@ -671,144 +147,494 @@ jobs:
           import java.net.InetSocketAddress
           import java.net.Socket
           import java.net.URLEncoder
+          import java.text.SimpleDateFormat
+          import java.util.Date
           import java.util.Locale
           import java.util.concurrent.Executors
           import kotlin.math.roundToInt
 
           class MainActivity : Activity(), LocationListener {
-              private var webView: WebView? = null
+              private lateinit var tvClock: TextView
+              private lateinit var tvDate: TextView
+              private lateinit var tvObdBadge: TextView
+              private lateinit var tvGpsStatus: TextView
+              private lateinit var tvSoc: TextView
+              private lateinit var tvSpeed: TextView
+              private lateinit var tvLimit: TextView
+              private lateinit var tvRange: TextView
+              private lateinit var tvFooterInfo: TextView
+              private lateinit var tvCharger: TextView
+              private lateinit var ivCarPhoto: ImageView
+              private lateinit var seekSoc: SeekBar
+
               private var locationManager: LocationManager? = null
               private var lastGpsLocation: Location? = null
               private val bgExecutor = Executors.newSingleThreadExecutor()
+              private val mainHandler = Handler(Looper.getMainLooper())
               private var isRunning = true
+              private var roadLimit = 60
+              private var chargerIdx = 0
+              private val chargers = listOf(
+                  "● ChargeNET / Panadura CHAdeMO (4.2 km) • Tap to Route",
+                  "● eMotion Fast DC / Kalutara North (8.5 km) • Tap to Route",
+                  "● Galle Rd Type-2 AC / Wadduwa Town (1.4 km) • Tap to Route"
+              )
 
               data class AppEntry(val label: String, val pkg: String, val icon: Drawable)
 
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  try {
-                      val wv = WebView(this)
-                      wv.setBackgroundColor(Color.parseColor("#05080e"))
-                      wv.settings.apply {
-                          javaScriptEnabled = true
-                          domStorageEnabled = true
-                          allowFileAccess = true
-                          cacheMode = WebSettings.LOAD_NO_CACHE
-                      }
-                      wv.addJavascriptInterface(K2401CarBridge(this), "AndroidCar")
-                      wv.loadUrl("file:///android_asset/index.html")
-                      webView = wv
-                      setContentView(wv)
-
-                      Handler(Looper.getMainLooper()).postDelayed({
-                          try {
-                              speakSafe("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
-                          } catch (e: Throwable) {}
-                          try { startGpsSpeedTracker() } catch (e: Throwable) {}
-                          try { startWifiObd2Poller() } catch (e: Throwable) {}
-                      }, 1500)
-                  } catch (e: Throwable) {
-                      val tv = TextView(this).apply {
-                          text = "Sonal Leaf Launcher Error:\n${e.message}"
-                          setTextColor(Color.WHITE)
-                          setBackgroundColor(Color.BLACK)
-                          textSize = 18f
-                          setPadding(30, 30, 30, 30)
-                      }
-                      setContentView(tv)
+              private fun cardBg(fillHex: String, strokeHex: String, radiusDp: Float = 12f): GradientDrawable {
+                  return GradientDrawable().apply {
+                      setColor(Color.parseColor(fillHex))
+                      setStroke(2, Color.parseColor(strokeHex))
+                      cornerRadius = radiusDp * resources.displayMetrics.density
                   }
               }
 
-              private fun showNativeAppDrawer() {
-                  try {
-                      val pm = packageManager
-                      val seen = HashSet<String>()
-                      val apps = mutableListOf<AppEntry>()
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
 
-                      val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
-                          addCategory(Intent.CATEGORY_LAUNCHER)
-                      }
-                      for (ri in pm.queryIntentActivities(mainIntent, 0)) {
-                          val pkg = ri.activityInfo?.packageName ?: continue
-                          if (pkg == packageName || seen.contains(pkg)) continue
-                          seen.add(pkg)
-                          apps.add(AppEntry(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm)))
-                      }
-
-                      for (appInfo in pm.getInstalledApplications(0)) {
-                          val pkg = appInfo.packageName ?: continue
-                          if (pkg == packageName || seen.contains(pkg)) continue
-                          if (pm.getLaunchIntentForPackage(pkg) == null) continue
-                          seen.add(pkg)
-                          apps.add(AppEntry(pm.getApplicationLabel(appInfo).toString(), pkg, pm.getApplicationIcon(appInfo)))
-                      }
-
-                      apps.sortBy { it.label.lowercase(Locale.US) }
-
-                      val grid = GridView(this).apply {
-                          numColumns = 5
-                          verticalSpacing = 18
-                          horizontalSpacing = 12
-                          setPadding(20, 20, 20, 20)
-                          setBackgroundColor(Color.parseColor("#0F172A"))
-                      }
-
-                      val dialog = AlertDialog.Builder(this)
-                          .setTitle("All Player Apps (${apps.size})")
-                          .setView(grid)
-                          .setNegativeButton("Close", null)
-                          .create()
-
-                      grid.adapter = object : BaseAdapter() {
-                          override fun getCount(): Int = apps.size
-                          override fun getItem(position: Int): Any = apps[position]
-                          override fun getItemId(position: Int): Long = position.toLong()
-                          override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-                              val item = apps[position]
-                              val box = LinearLayout(this@MainActivity).apply {
-                                  orientation = LinearLayout.VERTICAL
-                                  gravity = Gravity.CENTER
-                                  setPadding(8, 12, 8, 12)
-                                  setBackgroundColor(Color.parseColor("#1E293B"))
-                              }
-                              val iv = ImageView(this@MainActivity).apply {
-                                  setImageDrawable(item.icon)
-                                  layoutParams = LinearLayout.LayoutParams(68, 68)
-                              }
-                              val tv = TextView(this@MainActivity).apply {
-                                  text = item.label
-                                  setTextColor(Color.WHITE)
-                                  textSize = 12f
-                                  maxLines = 1
-                                  gravity = Gravity.CENTER
-                                  setPadding(0, 8, 0, 0)
-                              }
-                              box.addView(iv)
-                              box.addView(tv)
-                              box.setOnClickListener {
-                                  dialog.dismiss()
-                                  launchPkg(item.pkg)
-                              }
-                              return box
-                          }
-                      }
-                      dialog.show()
-                  } catch (e: Throwable) {
-                      Toast.makeText(this, "Apps Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(Color.parseColor("#05080E"))
+                      setPadding(16, 12, 16, 12)
                   }
+
+                  val topBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      background = cardBg("#0B111C", "#1E293B", 10f)
+                      setPadding(16, 8, 16, 8)
+                  }
+
+                  tvClock = TextView(this).apply {
+                      text = "22:45"
+                      setTextColor(Color.WHITE)
+                      textSize = 22f
+                      typeface = Typeface.DEFAULT_BOLD
+                  }
+                  tvDate = TextView(this).apply {
+                      text = "   Tue, Dec 15 • Wadduwa"
+                      setTextColor(Color.parseColor("#38BDF8"))
+                      textSize = 13f
+                      typeface = Typeface.DEFAULT_BOLD
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+
+                  val btnVoice = Button(this).apply {
+                      text = "🔊 Welcome Voice"
+                      setTextColor(Color.parseColor("#38BDF8"))
+                      textSize = 12f
+                      background = cardBg("#0C2D48", "#0284C7", 8f)
+                      setPadding(14, 4, 14, 4)
+                      setOnClickListener { speakSafe("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.") }
+                  }
+
+                  tvObdBadge = TextView(this).apply {
+                      text = "Wi-Fi OBD2 • SYNC"
+                      setTextColor(Color.parseColor("#38BDF8"))
+                      textSize = 12f
+                      typeface = Typeface.DEFAULT_BOLD
+                      background = cardBg("#082032", "#0284C7", 8f)
+                      setPadding(14, 8, 14, 8)
+                      val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                      lp.leftMargin = 10
+                      layoutParams = lp
+                      setOnClickListener {
+                          Toast.makeText(this@MainActivity, "Syncing 192.168.0.10:35000...", Toast.LENGTH_SHORT).show()
+                          bgExecutor.execute { pollNissanLeafObdOnce() }
+                      }
+                  }
+
+                  topBar.addView(tvClock)
+                  topBar.addView(tvDate)
+                  topBar.addView(btnVoice)
+                  topBar.addView(tvObdBadge)
+                  root.addView(topBar)
+
+                  val mainRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                          topMargin = 10
+                          bottomMargin = 10
+                      }
+                  }
+
+                  val leftPanel = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      background = cardBg("#0D1522", "#1E293B", 14f)
+                      setPadding(14, 10, 14, 10)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.45f).apply {
+                          rightMargin = 10
+                      }
+                  }
+
+                  val carTop = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+                  val tvCarTitle = TextView(this).apply {
+                      text = "SONAL'S NISSAN LEAF"
+                      setTextColor(Color.WHITE)
+                      textSize = 12f
+                      typeface = Typeface.DEFAULT_BOLD
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+                  val btnPhoto = Button(this).apply {
+                      text = "📷 Car Photo"
+                      setTextColor(Color.parseColor("#38BDF8"))
+                      textSize = 11f
+                      background = cardBg("#152033", "#38BDF8", 6f)
+                      setPadding(10, 2, 10, 2)
+                      setOnClickListener { openNativeGallery() }
+                  }
+                  tvGpsStatus = TextView(this).apply {
+                      text = "  GPS • READY"
+                      setTextColor(Color.parseColor("#38BDF8"))
+                      textSize = 11f
+                      typeface = Typeface.DEFAULT_BOLD
+                  }
+                  carTop.addView(tvCarTitle)
+                  carTop.addView(btnPhoto)
+                  carTop.addView(tvGpsStatus)
+                  leftPanel.addView(carTop)
+
+                  ivCarPhoto = ImageView(this).apply {
+                      scaleType = ImageView.ScaleType.FIT_CENTER
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                          topMargin = 4
+                          bottomMargin = 4
+                      }
+                      setOnClickListener { openNativeGallery() }
+                  }
+                  loadSavedCarBitmap()
+                  leftPanel.addView(ivCarPhoto)
+
+                  val teleRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      background = cardBg("#070B12", "#1E293B", 10f)
+                      setPadding(10, 8, 10, 8)
+                  }
+
+                  val socCol = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+                  socCol.addView(TextView(this).apply { text = "BATTERY SOC"; setTextColor(Color.GRAY); textSize = 10f; typeface = Typeface.DEFAULT_BOLD })
+                  tvSoc = TextView(this).apply { text = "80%"; setTextColor(Color.parseColor("#10B981")); textSize = 26f; typeface = Typeface.DEFAULT_BOLD }
+                  socCol.addView(tvSoc)
+
+                  val speedCol = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f)
+                  }
+                  speedCol.addView(TextView(this).apply { text = "GPS SPEED (KM/H)"; setTextColor(Color.GRAY); textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+                  val speedLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+                  tvSpeed = TextView(this).apply { text = "0 "; setTextColor(Color.parseColor("#38BDF8")); textSize = 34f; typeface = Typeface.DEFAULT_BOLD }
+                  tvLimit = TextView(this).apply {
+                      text = "60"
+                      setTextColor(Color.BLACK)
+                      textSize = 12f
+                      typeface = Typeface.DEFAULT_BOLD
+                      gravity = Gravity.CENTER
+                      background = cardBg("#FFFFFF", "#EF4444", 16f)
+                      setPadding(10, 4, 10, 4)
+                      setOnClickListener {
+                          val limits = listOf(40, 50, 60, 70, 100)
+                          roadLimit = limits[(limits.indexOf(roadLimit) + 1) % limits.size]
+                          tvLimit.text = "$roadLimit"
+                          Toast.makeText(this@MainActivity, "Speed Limit: $roadLimit km/h", Toast.LENGTH_SHORT).show()
+                      }
+                  }
+                  speedLine.addView(tvSpeed)
+                  speedLine.addView(tvLimit)
+                  speedCol.addView(speedLine)
+
+                  val rangeCol = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.END
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+                  rangeCol.addView(TextView(this).apply { text = "EST. RANGE"; setTextColor(Color.GRAY); textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.END })
+                  tvRange = TextView(this).apply { text = "180 km"; setTextColor(Color.WHITE); textSize = 24f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.END }
+                  rangeCol.addView(tvRange)
+
+                  teleRow.addView(socCol)
+                  teleRow.addView(speedCol)
+                  teleRow.addView(rangeCol)
+                  leftPanel.addView(teleRow)
+
+                  seekSoc = SeekBar(this).apply {
+                      max = 100
+                      progress = 80
+                      setPadding(4, 10, 4, 6)
+                      setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                          override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                              val v = if (p < 5) 5 else p
+                              updateSocUi(v)
+                          }
+                          override fun onStartTrackingTouch(sb: SeekBar?) {}
+                          override fun onStopTrackingTouch(sb: SeekBar?) {}
+                      })
+                  }
+                  leftPanel.addView(seekSoc)
+
+                  tvFooterInfo = TextView(this).apply {
+                      text = "Pack: 32kWh S-Volt  •  OBD: 192.168.0.10  •  23.1 kWh"
+                      setTextColor(Color.parseColor("#94A3B8"))
+                      textSize = 11f
+                      typeface = Typeface.DEFAULT_BOLD
+                      gravity = Gravity.CENTER
+                      background = cardBg("#060A11", "#1E293B", 8f)
+                      setPadding(8, 6, 8, 6)
+                  }
+                  leftPanel.addView(tvFooterInfo)
+                  mainRow.addView(leftPanel)
+
+                  val rightPanel = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.55f)
+                  }
+
+                  val row1 = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 10 }
+                  }
+                  row1.addView(makeAppTile("LeafSpy Pro", "Wi-Fi ELM327 (32kWh)", "#38BDF8", "com.Turbo3.Leaf_Spy_Pro", true))
+                  row1.addView(makeAppTile("FM Radio", "Head Unit FM Tuner", "#A855F7", "com.android.fmradio", false))
+
+                  val row2 = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                  }
+                  row2.addView(makeAppTile("Navigation", "Google Maps GPS", "#10B981", "com.google.android.apps.maps", true))
+                  row2.addView(makeAppTile("Bluetooth", "Handsfree & BT Audio", "#3B82F6", "com.android.bluetooth", false))
+
+                  rightPanel.addView(row1)
+                  rightPanel.addView(row2)
+                  mainRow.addView(rightPanel)
+                  root.addView(mainRow)
+
+                  val bottomBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      background = cardBg("#0B111C", "#1E293B", 10f)
+                      setPadding(16, 8, 16, 8)
+                  }
+                  tvCharger = TextView(this).apply {
+                      text = chargers[0]
+                      setTextColor(Color.parseColor("#10B981"))
+                      textSize = 12f
+                      typeface = Typeface.DEFAULT_BOLD
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                      setOnClickListener { launchPkg("lk.chargenet.app") }
+                  }
+                  val btnNext = Button(this).apply {
+                      text = "Next Charger"
+                      setTextColor(Color.WHITE)
+                      textSize = 11f
+                      background = cardBg("#152033", "#293548", 7f)
+                      setPadding(12, 4, 12, 4)
+                      setOnClickListener {
+                          chargerIdx = (chargerIdx + 1) % chargers.size
+                          tvCharger.text = chargers[chargerIdx]
+                      }
+                  }
+                  val btnSettings = Button(this).apply {
+                      text = "Settings"
+                      setTextColor(Color.WHITE)
+                      textSize = 11f
+                      background = cardBg("#152033", "#293548", 7f)
+                      setPadding(12, 4, 12, 4)
+                      val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                      lp.leftMargin = 8
+                      layoutParams = lp
+                      setOnClickListener { launchPkg("com.android.settings") }
+                  }
+                  val btnAllApps = Button(this).apply {
+                      text = "⊞ All Apps"
+                      setTextColor(Color.parseColor("#38BDF8"))
+                      textSize = 12f
+                      typeface = Typeface.DEFAULT_BOLD
+                      background = cardBg("#0C2D48", "#38BDF8", 7f)
+                      setPadding(14, 4, 14, 4)
+                      val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                      lp.leftMargin = 8
+                      layoutParams = lp
+                      setOnClickListener { showNativeAppDrawer() }
+                  }
+
+                  bottomBar.addView(tvCharger)
+                  bottomBar.addView(btnNext)
+                  bottomBar.addView(btnSettings)
+                  bottomBar.addView(btnAllApps)
+                  root.addView(bottomBar)
+
+                  setContentView(root)
+
+                  startClockTimer()
+                  mainHandler.postDelayed({
+                      speakSafe("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
+                      startGpsSpeedTracker()
+                      startWifiObd2Poller()
+                  }, 1500)
+              }
+
+              private fun makeAppTile(title: String, sub: String, accentHex: String, pkg: String, rightMargin: Boolean): LinearLayout {
+                  return LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      background = cardBg("#101929", "#243247", 14f)
+                      setPadding(14, 14, 14, 14)
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                          if (rightMargin) this.rightMargin = 10
+                      }
+                      addView(TextView(this@MainActivity).apply {
+                          text = title
+                          setTextColor(Color.WHITE)
+                          textSize = 20f
+                          typeface = Typeface.DEFAULT_BOLD
+                          gravity = Gravity.CENTER
+                      })
+                      addView(TextView(this@MainActivity).apply {
+                          text = sub
+                          setTextColor(Color.parseColor(accentHex))
+                          textSize = 12f
+                          typeface = Typeface.DEFAULT_BOLD
+                          gravity = Gravity.CENTER
+                          setPadding(0, 6, 0, 0)
+                      })
+                      setOnClickListener {
+                          Toast.makeText(this@MainActivity, "Opening $title...", Toast.LENGTH_SHORT).show()
+                          launchPkg(pkg)
+                      }
+                  }
+              }
+
+              private fun updateSocUi(soc: Int) {
+                  val usable = (soc / 100.0) * 28.85
+                  val range = (usable * 7.8).roundToInt()
+                  tvSoc.text = "$soc%"
+                  tvSoc.setTextColor(if (soc <= 30) Color.parseColor("#F59E0B") else Color.parseColor("#10B981"))
+                  tvRange.text = "$range km"
+                  tvFooterInfo.text = String.format(Locale.US, "Pack: 32kWh S-Volt  •  OBD: 192.168.0.10  •  %.1f kWh", usable)
+              }
+
+              private fun startClockTimer() {
+                  val r = object : Runnable {
+                      override fun run() {
+                          if (!isRunning) return
+                          val now = Date()
+                          tvClock.text = SimpleDateFormat("HH:mm", Locale.US).format(now)
+                          tvDate.text = "   " + SimpleDateFormat("EEE, MMM dd", Locale.US).format(now) + " • Wadduwa"
+                          mainHandler.postDelayed(this, 15000)
+                      }
+                  }
+                  mainHandler.post(r)
+              }
+
+              private fun loadSavedCarBitmap() {
+                  val file = File(filesDir, "sonal_leaf_custom.png")
+                  if (file.exists()) {
+                      val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                      if (bmp != null) {
+                          ivCarPhoto.setImageBitmap(bmp)
+                          return
+                      }
+                  }
+                  val bmp = Bitmap.createBitmap(460, 140, Bitmap.Config.ARGB_8888)
+                  val c = Canvas(bmp)
+                  val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                  p.color = Color.parseColor("#1E293B")
+                  c.drawRoundRect(30f, 35f, 430f, 105f, 28f, 28f, p)
+                  p.color = Color.parseColor("#38BDF8")
+                  c.drawRect(36f, 65f, 70f, 73f, p)
+                  p.color = Color.parseColor("#CBD5E1")
+                  c.drawCircle(115f, 105f, 20f, p)
+                  c.drawCircle(355f, 105f, 20f, p)
+                  ivCarPhoto.setImageBitmap(bmp)
+              }
+
+              private fun showNativeAppDrawer() {
+                  val pm = packageManager
+                  val seen = HashSet<String>()
+                  val apps = mutableListOf<AppEntry>()
+
+                  val mainIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+                  for (ri in pm.queryIntentActivities(mainIntent, 0)) {
+                      val pkg = ri.activityInfo?.packageName ?: continue
+                      if (pkg == packageName || seen.contains(pkg)) continue
+                      seen.add(pkg)
+                      apps.add(AppEntry(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm)))
+                  }
+                  for (appInfo in pm.getInstalledApplications(0)) {
+                      val pkg = appInfo.packageName ?: continue
+                      if (pkg == packageName || seen.contains(pkg)) continue
+                      if (pm.getLaunchIntentForPackage(pkg) == null) continue
+                      seen.add(pkg)
+                      apps.add(AppEntry(pm.getApplicationLabel(appInfo).toString(), pkg, pm.getApplicationIcon(appInfo)))
+                  }
+                  apps.sortBy { it.label.lowercase(Locale.US) }
+
+                  val grid = GridView(this).apply {
+                      numColumns = 5
+                      verticalSpacing = 16
+                      horizontalSpacing = 12
+                      setPadding(20, 20, 20, 20)
+                      setBackgroundColor(Color.parseColor("#0F172A"))
+                  }
+                  val dialog = AlertDialog.Builder(this)
+                      .setTitle("All Player Apps (${apps.size})")
+                      .setView(grid)
+                      .setNegativeButton("Close", null)
+                      .create()
+
+                  grid.adapter = object : BaseAdapter() {
+                      override fun getCount(): Int = apps.size
+                      override fun getItem(pos: Int): Any = apps[pos]
+                      override fun getItemId(pos: Int): Long = pos.toLong()
+                      override fun getView(pos: Int, convertView: View?, parent: ViewGroup?): View {
+                          val item = apps[pos]
+                          val box = LinearLayout(this@MainActivity).apply {
+                              orientation = LinearLayout.VERTICAL
+                              gravity = Gravity.CENTER
+                              setPadding(8, 12, 8, 12)
+                              background = cardBg("#1E293B", "#334155", 8f)
+                          }
+                          val iv = ImageView(this@MainActivity).apply {
+                              setImageDrawable(item.icon)
+                              layoutParams = LinearLayout.LayoutParams(64, 64)
+                          }
+                          val tv = TextView(this@MainActivity).apply {
+                              text = item.label
+                              setTextColor(Color.WHITE)
+                              textSize = 12f
+                              maxLines = 1
+                              gravity = Gravity.CENTER
+                              setPadding(0, 8, 0, 0)
+                          }
+                          box.addView(iv)
+                          box.addView(tv)
+                          box.setOnClickListener {
+                              dialog.dismiss()
+                              launchPkg(item.pkg)
+                          }
+                          return box
+                      }
+                  }
+                  dialog.show()
               }
 
               private fun openNativeGallery() {
                   try {
-                      val intent = Intent(Intent.ACTION_PICK).apply { type = "image/*" }
-                      startActivityForResult(intent, 202)
+                      startActivityForResult(Intent(Intent.ACTION_PICK).apply { type = "image/*" }, 202)
                   } catch (e: Throwable) {
                       try {
-                          val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                          startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply {
                               addCategory(Intent.CATEGORY_OPENABLE)
                               type = "image/*"
-                          }
-                          startActivityForResult(fallback, 202)
+                          }, 202)
                       } catch (ex: Throwable) {
                           Toast.makeText(this, "No Gallery App Found", Toast.LENGTH_SHORT).show()
                       }
@@ -819,37 +645,23 @@ jobs:
                   super.onActivityResult(requestCode, resultCode, data)
                   if (requestCode == 202 && resultCode == RESULT_OK) {
                       val uri = data?.data ?: return
-                      savePickedPhotoLocally(uri)
-                  }
-              }
-
-              private fun savePickedPhotoLocally(uri: Uri) {
-                  bgExecutor.execute {
-                      try {
-                          val input = contentResolver.openInputStream(uri) ?: return@execute
-                          val orig = BitmapFactory.decodeStream(input)
-                          input.close()
-                          if (orig == null) return@execute
-
-                          val maxW = 720
-                          val scale = if (orig.width > maxW) maxW.toFloat() / orig.width else 1f
-                          val scaled = Bitmap.createScaledBitmap(
-                              orig,
-                              (orig.width * scale).toInt(),
-                              (orig.height * scale).toInt(),
-                              true
-                          )
-
-                          val outFile = File(filesDir, "sonal_leaf_custom.png")
-                          FileOutputStream(outFile).use { fos ->
-                              scaled.compress(Bitmap.CompressFormat.PNG, 95, fos)
-                          }
-
-                          val fileUrl = "file://${outFile.absolutePath}?t=${System.currentTimeMillis()}"
-                          runOnUiThread {
-                              webView?.evaluateJavascript("onNativeImageSaved('$fileUrl');", null)
-                          }
-                      } catch (e: Throwable) {}
+                      bgExecutor.execute {
+                          try {
+                              val input = contentResolver.openInputStream(uri) ?: return@execute
+                              val orig = BitmapFactory.decodeStream(input)
+                              input.close()
+                              if (orig == null) return@execute
+                              val maxW = 720
+                              val scale = if (orig.width > maxW) maxW.toFloat() / orig.width else 1f
+                              val scaled = Bitmap.createScaledBitmap(orig, (orig.width * scale).toInt(), (orig.height * scale).toInt(), true)
+                              val outFile = File(filesDir, "sonal_leaf_custom.png")
+                              FileOutputStream(outFile).use { scaled.compress(Bitmap.CompressFormat.PNG, 95, it) }
+                              runOnUiThread {
+                                  ivCarPhoto.setImageBitmap(scaled)
+                                  Toast.makeText(this, "Nissan Leaf Photo Saved!", Toast.LENGTH_SHORT).show()
+                              }
+                          } catch (e: Throwable) {}
+                      }
                   }
               }
 
@@ -884,14 +696,17 @@ jobs:
 
                       val resp = sendObdCmd(out, inp, "2101")
                       val parsed = parseLeaf2101(resp)
-                      if (parsed != null) {
-                          val (soc, isCharging, soh) = parsed
-                          runOnUiThread {
-                              webView?.evaluateJavascript("updateObdLiveData($soc, $isCharging, $soh, 'OBD2 LIVE');", null)
-                          }
-                      } else {
-                          runOnUiThread {
-                              webView?.evaluateJavascript("updateObdLiveData(0, false, 0, 'OBD2 CONNECTED • SYNCING');", null)
+                      runOnUiThread {
+                          if (parsed != null) {
+                              val (soc, isCharging, _) = parsed
+                              val socInt = soc.roundToInt()
+                              seekSoc.progress = socInt
+                              updateSocUi(socInt)
+                              tvObdBadge.text = if (isCharging) "⚡ CHARGING $socInt%" else "OBD2 LIVE • $socInt%"
+                              tvObdBadge.setTextColor(Color.parseColor("#10B981"))
+                          } else {
+                              tvObdBadge.text = "OBD2 CONNECTED"
+                              tvObdBadge.setTextColor(Color.parseColor("#10B981"))
                           }
                       }
                   } catch (e: Throwable) {
@@ -925,14 +740,12 @@ jobs:
                       .map { it.trim().replace(" ", "") }
                       .filter { it.matches(Regex("^[0-9A-Fa-f]{4,}$")) }
                   if (lines.isEmpty()) return null
-
                   val payload = StringBuilder()
                   for (line in lines) {
                       if (line.length > 2) payload.append(line.substring(2))
                   }
                   val hex = payload.toString()
                   if (hex.length < 72) return null
-
                   val bytes = mutableListOf<Int>()
                   var i = 0
                   while (i + 1 < hex.length) {
@@ -940,16 +753,12 @@ jobs:
                       i += 2
                   }
                   if (bytes.size < 36) return null
-
                   val rawSoc = (bytes[30] shl 16) or (bytes[31] shl 8) or bytes[32]
                   val soc = (rawSoc / 10000.0f).coerceIn(0f, 100f)
-
                   val rawSoh = (bytes[27] shl 8) or bytes[28]
                   val soh = (rawSoh / 100.0f).coerceIn(0f, 100f)
-
                   val currentRaw = (bytes[0] shl 24) or (bytes[1] shl 16) or (bytes[2] shl 8) or bytes[3]
                   val isCharging = currentRaw < -200 || (bytes.size > 34 && (bytes[34] and 0x0C) != 0)
-
                   return Triple(soc, isCharging, soh)
               }
 
@@ -967,10 +776,7 @@ jobs:
                       }
                   } else {
                       try {
-                          requestPermissions(
-                              arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                              101
-                          )
+                          requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 101)
                       } catch (e: Throwable) {}
                   }
               }
@@ -993,16 +799,20 @@ jobs:
                       }
                   }
                   lastGpsLocation = location
-
                   val kmh = (speedMps * 3.6f).roundToInt().coerceIn(0, 220)
-                  val lat = location.latitude
-                  val lon = location.longitude
                   runOnUiThread {
-                      webView?.evaluateJavascript("updateGpsSpeed($kmh, $lat, $lon);", null)
+                      tvSpeed.text = "$kmh "
+                      val over = kmh > roadLimit
+                      tvSpeed.setTextColor(if (over) Color.parseColor("#EF4444") else Color.parseColor("#10B981"))
+                      tvGpsStatus.text = if (over) "  ⚠ OVERSPEED" else "  GPS • $kmh KM/H"
+                      if (over) {
+                          try { ToneGenerator(AudioManager.STREAM_MUSIC, 100).startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 250) } catch (e: Throwable) {}
+                      }
                   }
               }
 
               private fun speakSafe(text: String) {
+                  Toast.makeText(this, "🔔 $text", Toast.LENGTH_LONG).show()
                   try {
                       val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
                       if (am != null) {
@@ -1014,7 +824,7 @@ jobs:
                       ToneGenerator(AudioManager.STREAM_MUSIC, 100).startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
                   } catch (e: Throwable) {}
 
-                  Handler(Looper.getMainLooper()).postDelayed({
+                  mainHandler.postDelayed({
                       try {
                           val encoded = URLEncoder.encode(text, "UTF-8")
                           val url = "https://translate.google.com/translate_tts?ie=UTF-8&q=$encoded&tl=en&client=tw-ob"
@@ -1039,15 +849,9 @@ jobs:
                           return
                       }
                       when {
-                          packageName.contains("WIFI_SETTINGS") -> {
-                              startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                          }
-                          packageName.contains("bluetooth") -> {
-                              startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                          }
-                          else -> {
-                              startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                          }
+                          packageName.contains("WIFI_SETTINGS") -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                          packageName.contains("bluetooth") -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                          else -> startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                       }
                   } catch (e: Throwable) {}
               }
@@ -1056,30 +860,6 @@ jobs:
                   isRunning = false
                   try { bgExecutor.shutdownNow() } catch (e: Throwable) {}
                   super.onDestroy()
-              }
-
-              override fun onBackPressed() { }
-
-              inner class K2401CarBridge(private val ctx: Context) {
-                  @JavascriptInterface
-                  fun speak(text: String) { runOnUiThread { speakSafe(text) } }
-
-                  @JavascriptInterface
-                  fun beepAlarm() {
-                      try { ToneGenerator(AudioManager.STREAM_MUSIC, 100).startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 300) } catch (e: Throwable) {}
-                  }
-
-                  @JavascriptInterface
-                  fun pickImage() { runOnUiThread { openNativeGallery() } }
-
-                  @JavascriptInterface
-                  fun showAllAppsDialog() { runOnUiThread { showNativeAppDrawer() } }
-
-                  @JavascriptInterface
-                  fun pollObdNow() { bgExecutor.execute { pollNissanLeafObdOnce() } }
-
-                  @JavascriptInterface
-                  fun openApp(packageName: String) { runOnUiThread { launchPkg(packageName) } }
               }
           }
           EOF
