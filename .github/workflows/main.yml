@@ -84,12 +84,23 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
               <uses-permission android:name="android.permission.BLUETOOTH" />
               <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                  </intent>
+              </queries>
               <application
                   android:allowBackup="false"
+                  android:usesCleartextTraffic="true"
                   android:hardwareAccelerated="true"
                   android:largeHeap="false"
                   android:label="Sonal Leaf Launcher"
@@ -118,24 +129,54 @@ jobs:
           import android.content.Context
           import android.content.Intent
           import android.content.pm.PackageManager
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.graphics.Canvas
+          import android.graphics.drawable.BitmapDrawable
+          import android.graphics.drawable.Drawable
           import android.location.Location
           import android.location.LocationListener
           import android.location.LocationManager
+          import android.media.AudioAttributes
+          import android.media.AudioManager
+          import android.media.MediaPlayer
+          import android.media.ToneGenerator
+          import android.net.Uri
           import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
           import android.provider.Settings
           import android.speech.tts.TextToSpeech
+          import android.util.Base64
           import android.view.View
+          import android.webkit.GeolocationPermissions
           import android.webkit.JavascriptInterface
+          import android.webkit.ValueCallback
+          import android.webkit.WebChromeClient
           import android.webkit.WebSettings
           import android.webkit.WebView
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.ByteArrayOutputStream
+          import java.io.InputStream
+          import java.io.OutputStream
+          import java.net.InetSocketAddress
+          import java.net.Socket
+          import java.net.URLEncoder
           import java.util.Locale
+          import java.util.concurrent.Executors
           import kotlin.math.roundToInt
 
           class MainActivity : Activity(), TextToSpeech.OnInitListener, LocationListener {
               private lateinit var webView: WebView
               private var tts: TextToSpeech? = null
+              private var ttsReady = false
               private var locationManager: LocationManager? = null
+              private var lastGpsLocation: Location? = null
               private var hasSpokenBoot = false
+              private var filePathCallback: ValueCallback<Array<Uri>>? = null
+              private val bgExecutor = Executors.newCachedThreadPool()
+              private var isRunning = true
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -152,47 +193,373 @@ jobs:
                           javaScriptEnabled = true
                           domStorageEnabled = true
                           allowFileAccess = true
+                          allowContentAccess = true
+                          setGeolocationEnabled(true)
                           mediaPlaybackRequiresUserGesture = false
                           cacheMode = WebSettings.LOAD_NO_CACHE
+                      }
+                      webChromeClient = object : WebChromeClient() {
+                          override fun onGeolocationPermissionsShowPrompt(
+                              origin: String?,
+                              callback: GeolocationPermissions.Callback?
+                          ) {
+                              callback?.invoke(origin, true, false)
+                          }
+
+                          override fun onShowFileChooser(
+                              webView: WebView?,
+                              filePathCallback: ValueCallback<Array<Uri>>?,
+                              fileChooserParams: FileChooserParams?
+                          ): Boolean {
+                              this@MainActivity.filePathCallback?.onReceiveValue(null)
+                              this@MainActivity.filePathCallback = filePathCallback
+                              openNativeGallery()
+                              return true
+                          }
                       }
                       addJavascriptInterface(LowRamCarBridge(this@MainActivity), "AndroidCar")
                       loadUrl("file:///android_asset/index.html")
                   }
                   setContentView(webView)
+                  startWifiObd2Poller()
+              }
+
+              private fun openNativeGallery() {
+                  try {
+                      val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                          addCategory(Intent.CATEGORY_OPENABLE)
+                          type = "image/*"
+                      }
+                      startActivityForResult(Intent.createChooser(intent, "Select Nissan Leaf Photo"), 202)
+                  } catch (e: Exception) {
+                      filePathCallback?.onReceiveValue(null)
+                      filePathCallback = null
+                  }
+              }
+
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode == 202) {
+                      val uri = if (resultCode == RESULT_OK) data?.data else null
+                      if (filePathCallback != null) {
+                          filePathCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+                          filePathCallback = null
+                      }
+                      if (uri != null) {
+                          encodeAndSendImageToWeb(uri)
+                      }
+                  }
+              }
+
+              private fun encodeAndSendImageToWeb(uri: Uri) {
+                  bgExecutor.execute {
+                      try {
+                          val input = contentResolver.openInputStream(uri) ?: return@execute
+                          val orig = BitmapFactory.decodeStream(input)
+                          input.close()
+                          if (orig == null) return@execute
+                          val maxW = 800
+                          val scale = if (orig.width > maxW) maxW.toFloat() / orig.width else 1f
+                          val scaled = Bitmap.createScaledBitmap(
+                              orig,
+                              (orig.width * scale).toInt(),
+                              (orig.height * scale).toInt(),
+                              true
+                          )
+                          val baos = ByteArrayOutputStream()
+                          scaled.compress(Bitmap.CompressFormat.PNG, 95, baos)
+                          val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                          val dataUrl = "data:image/png;base64,$b64"
+                          runOnUiThread {
+                              webView.evaluateJavascript("onNativeImagePicked('$dataUrl');", null)
+                          }
+                      } catch (e: Exception) {}
+                  }
+              }
+
+              private fun drawableToBase64(drawable: Drawable): String {
+                  return try {
+                      val bmp = if (drawable is BitmapDrawable && drawable.bitmap != null) {
+                          Bitmap.createScaledBitmap(drawable.bitmap, 64, 64, true)
+                      } else {
+                          val b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+                          val c = Canvas(b)
+                          drawable.setBounds(0, 0, 64, 64)
+                          drawable.draw(c)
+                          b
+                      }
+                      val baos = ByteArrayOutputStream()
+                      bmp.compress(Bitmap.CompressFormat.PNG, 85, baos)
+                      Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                  } catch (e: Exception) {
+                      ""
+                  }
+              }
+
+              private fun fetchAllInstalledApps() {
+                  bgExecutor.execute {
+                      try {
+                          val pm = packageManager
+                          val seen = HashSet<String>()
+                          val list = mutableListOf<Triple<String, String, String>>()
+
+                          val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                              addCategory(Intent.CATEGORY_LAUNCHER)
+                          }
+                          val resolveInfos = pm.queryIntentActivities(mainIntent, 0)
+                          for (ri in resolveInfos) {
+                              val pkg = ri.activityInfo?.packageName ?: continue
+                              if (pkg == packageName || seen.contains(pkg)) continue
+                              seen.add(pkg)
+                              val label = ri.loadLabel(pm)?.toString() ?: pkg
+                              val iconB64 = try { drawableToBase64(ri.loadIcon(pm)) } catch (e: Exception) { "" }
+                              list.add(Triple(label, pkg, iconB64))
+                          }
+
+                          val allInstalled = pm.getInstalledApplications(0)
+                          for (appInfo in allInstalled) {
+                              val pkg = appInfo.packageName ?: continue
+                              if (pkg == packageName || seen.contains(pkg)) continue
+                              if (pm.getLaunchIntentForPackage(pkg) == null) continue
+                              seen.add(pkg)
+                              val label = pm.getApplicationLabel(appInfo)?.toString() ?: pkg
+                              val iconB64 = try { drawableToBase64(pm.getApplicationIcon(appInfo)) } catch (e: Exception) { "" }
+                              list.add(Triple(label, pkg, iconB64))
+                          }
+
+                          list.sortBy { it.first.lowercase(Locale.US) }
+
+                          val arr = JSONArray()
+                          for ((name, pkg, icon) in list) {
+                              val obj = JSONObject()
+                              obj.put("name", name)
+                              obj.put("pkg", pkg)
+                              obj.put("icon", icon)
+                              arr.put(obj)
+                          }
+                          val escaped = JSONObject.quote(arr.toString())
+                          runOnUiThread {
+                              webView.evaluateJavascript("onInstalledAppsLoaded($escaped);", null)
+                          }
+                      } catch (e: Exception) {}
+                  }
+              }
+
+              private fun startWifiObd2Poller() {
+                  bgExecutor.execute {
+                      while (isRunning) {
+                          pollNissanLeafObdOnce()
+                          try {
+                              Thread.sleep(3500)
+                          } catch (e: InterruptedException) {
+                              break
+                          }
+                      }
+                  }
+              }
+
+              private fun pollNissanLeafObdOnce() {
+                  var socket: Socket? = null
+                  try {
+                      socket = Socket()
+                      socket.connect(InetSocketAddress("192.168.0.10", 35000), 1800)
+                      socket.soTimeout = 1800
+                      val out = socket.getOutputStream()
+                      val inp = socket.getInputStream()
+
+                      sendObdCmd(out, inp, "ATZ")
+                      sendObdCmd(out, inp, "ATE0")
+                      sendObdCmd(out, inp, "ATL0")
+                      sendObdCmd(out, inp, "ATS0")
+                      sendObdCmd(out, inp, "ATH0")
+                      sendObdCmd(out, inp, "ATSP6")
+                      sendObdCmd(out, inp, "ATSH79B")
+                      sendObdCmd(out, inp, "ATCRA7BB")
+                      sendObdCmd(out, inp, "ATFCSH79B")
+                      sendObdCmd(out, inp, "ATFCSD300000")
+                      sendObdCmd(out, inp, "ATFCSM1")
+
+                      val resp = sendObdCmd(out, inp, "2101")
+                      val parsed = parseLeaf2101(resp)
+                      if (parsed != null) {
+                          val (soc, isCharging, soh) = parsed
+                          runOnUiThread {
+                              webView.evaluateJavascript("updateObdLiveData($soc, $isCharging, $soh, 'OBD2 LIVE');", null)
+                          }
+                      }
+                  } catch (e: Exception) {
+                      runOnUiThread {
+                          webView.evaluateJavascript("updateObdLiveData(0, false, 0, 'Wi-Fi OBD2 • READY');", null)
+                      }
+                  } finally {
+                      try { socket?.close() } catch (e: Exception) {}
+                  }
+              }
+
+              private fun sendObdCmd(out: OutputStream, inp: InputStream, cmd: String): String {
+                  out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
+                  out.flush()
+                  val sb = StringBuilder()
+                  val buf = ByteArray(256)
+                  val start = System.currentTimeMillis()
+                  while (System.currentTimeMillis() - start < 1200) {
+                      if (inp.available() > 0) {
+                          val len = inp.read(buf)
+                          if (len > 0) {
+                              val chunk = String(buf, 0, len, Charsets.US_ASCII)
+                              sb.append(chunk)
+                              if (sb.contains(">")) break
+                          }
+                      } else {
+                          Thread.sleep(30)
+                      }
+                  }
+                  return sb.toString()
+              }
+
+              private fun parseLeaf2101(raw: String): Triple<Float, Boolean, Float>? {
+                  val lines = raw.split("\r", "\n")
+                      .map { it.trim().replace(" ", "") }
+                      .filter { it.matches(Regex("^[0-9A-Fa-f]{4,}$")) }
+                  if (lines.isEmpty()) return null
+
+                  val payload = StringBuilder()
+                  for (line in lines) {
+                      if (line.length > 2) {
+                          payload.append(line.substring(2))
+                      }
+                  }
+                  val hex = payload.toString()
+                  if (hex.length < 72) return null
+
+                  val bytes = mutableListOf<Int>()
+                  var i = 0
+                  while (i + 1 < hex.length) {
+                      bytes.add(hex.substring(i, i + 2).toInt(16))
+                      i += 2
+                  }
+                  if (bytes.size < 36) return null
+
+                  val rawSoc = (bytes[30] shl 16) or (bytes[31] shl 8) or bytes[32]
+                  val soc = (rawSoc / 10000.0f).coerceIn(0f, 100f)
+
+                  val rawSoh = (bytes[27] shl 8) or bytes[28]
+                  val soh = (rawSoh / 100.0f).coerceIn(0f, 100f)
+
+                  val currentRaw = (bytes[0] shl 24) or (bytes[1] shl 16) or (bytes[2] shl 8) or bytes[3]
+                  val isCharging = currentRaw < -200 || (bytes.size > 34 && (bytes[34] and 0x0C) != 0)
+
+                  return Triple(soc, isCharging, soh)
               }
 
               private fun startGpsSpeedTracker() {
                   locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-                  if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                      locationManager?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, this)
+                  val fineGranted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                  val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                  if (fineGranted || coarseGranted) {
+                      try {
+                          if (locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
+                              locationManager?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 700L, 0f, this)
+                          }
+                      } catch (e: Exception) {}
+                      try {
+                          if (locationManager?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true) {
+                              locationManager?.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1500L, 0f, this)
+                          }
+                      } catch (e: Exception) {}
                   } else {
-                      requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 101)
+                      requestPermissions(
+                          arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                          101
+                      )
+                  }
+              }
+
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  if (requestCode == 101 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                      startGpsSpeedTracker()
                   }
               }
 
               override fun onLocationChanged(location: Location) {
-                  val kmh = if (location.hasSpeed()) (location.speed * 3.6f).roundToInt() else 0
+                  var speedMps = if (location.hasSpeed()) location.speed else 0f
+                  val prev = lastGpsLocation
+                  if (speedMps <= 0.1f && prev != null) {
+                      val dtSec = (location.time - prev.time) / 1000.0f
+                      if (dtSec in 0.4f..10.0f) {
+                          val distMeters = prev.distanceTo(location)
+                          if (distMeters > 1.2f) {
+                              speedMps = distMeters / dtSec
+                          }
+                      }
+                  }
+                  lastGpsLocation = location
+
+                  val kmh = (speedMps * 3.6f).roundToInt().coerceIn(0, 220)
+                  val lat = location.latitude
+                  val lon = location.longitude
                   runOnUiThread {
-                      webView.evaluateJavascript("updateGpsSpeed($kmh);", null)
+                      webView.evaluateJavascript("updateGpsSpeed($kmh, $lat, $lon);", null)
                   }
               }
 
               override fun onInit(status: Int) {
-                  if (status == TextToSpeech.SUCCESS && !hasSpokenBoot) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      tts?.language = Locale.US
+                      tts?.setSpeechRate(0.95f)
+                      ttsReady = true
+                  }
+                  if (!hasSpokenBoot) {
                       hasSpokenBoot = true
-                      try {
-                          val toneGen = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 95)
-                          toneGen.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 350)
-                      } catch (e: Exception) {}
-                      android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                          tts?.language = Locale.US
-                          tts?.setSpeechRate(0.95f)
-                          tts?.speak("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.", TextToSpeech.QUEUE_FLUSH, null, "BOOT_WELCOME")
-                      }, 650)
+                      Handler(Looper.getMainLooper()).postDelayed({
+                          speakDualEngine("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
+                      }, 700)
                   }
               }
 
+              private fun speakDualEngine(text: String) {
+                  try {
+                      val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                      val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                      if (am.getStreamVolume(AudioManager.STREAM_MUSIC) < maxVol / 2) {
+                          am.setStreamVolume(AudioManager.STREAM_MUSIC, (maxVol * 0.8).toInt(), 0)
+                      }
+                      val toneGen = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
+                      toneGen.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
+                  } catch (e: Exception) {}
+
+                  Handler(Looper.getMainLooper()).postDelayed({
+                      if (ttsReady && tts != null) {
+                          val res = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SONAL_VOICE")
+                          if (res == TextToSpeech.SUCCESS) return@postDelayed
+                      }
+                      playFallbackVoiceMp3(text)
+                  }, 450)
+              }
+
+              private fun playFallbackVoiceMp3(text: String) {
+                  try {
+                      val encoded = URLEncoder.encode(text, "UTF-8")
+                      val url = "https://translate.google.com/translate_tts?ie=UTF-8&q=$encoded&tl=en&client=tw-ob"
+                      MediaPlayer().apply {
+                          setAudioAttributes(
+                              AudioAttributes.Builder()
+                                  .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                  .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                                  .build()
+                          )
+                          setDataSource(url)
+                          prepareAsync()
+                          setOnPreparedListener { start() }
+                          setOnCompletionListener { release() }
+                      }
+                  } catch (e: Exception) {}
+              }
+
               override fun onDestroy() {
+                  isRunning = false
+                  bgExecutor.shutdownNow()
                   tts?.stop()
                   tts?.shutdown()
                   super.onDestroy()
@@ -203,7 +570,22 @@ jobs:
               inner class LowRamCarBridge(private val ctx: Context) {
                   @JavascriptInterface
                   fun speak(text: String) {
-                      tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "MANUAL_WELCOME")
+                      speakDualEngine(text)
+                  }
+
+                  @JavascriptInterface
+                  fun pickImage() {
+                      runOnUiThread { openNativeGallery() }
+                  }
+
+                  @JavascriptInterface
+                  fun loadAllApps() {
+                      fetchAllInstalledApps()
+                  }
+
+                  @JavascriptInterface
+                  fun pollObdNow() {
+                      bgExecutor.execute { pollNissanLeafObdOnce() }
                   }
 
                   @JavascriptInterface
