@@ -11,14 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Auto-Generate Full Android Project Structure
+      - name: Auto-Generate Complete Android Project & UI
         run: |
           mkdir -p app/src/main/java/com/sonal/leafaze0launcher
           mkdir -p app/src/main/assets
-
-          find . -name "index.html" -exec cp -n {} app/src/main/assets/index.html \; 2>/dev/null || true
-          find . -name "leaf_car.png" -exec cp -n {} app/src/main/assets/leaf_car.png \; 2>/dev/null || true
-          find . -type f \( -name "*.gradle" -o -name "*.xml" -o -name "*.kt" -o -name "*.html" \) -exec sed -i '1s/^\xEF\xBB\xBF//' {} +
 
           cat << 'EOF' > gradle.properties
           android.useAndroidX=true
@@ -63,8 +59,8 @@ jobs:
                   applicationId "com.sonal.leafaze0launcher"
                   minSdk 21
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 4
+                  versionName "4.0"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -121,18 +117,557 @@ jobs:
           </manifest>
           EOF
 
+          cat << 'EOF' > app/src/main/assets/index.html
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+              <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+              <title>Sonal's Nissan Leaf AZE0 Launcher</title>
+              <style>
+                  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+                  html, body { width: 100%; height: 100%; background-color: #05080e; color: #f8fafc; font-family: system-ui, -apple-system, Roboto, Arial, sans-serif; overflow: hidden; }
+                  .launcher-shell { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 10px 14px; background: radial-gradient(circle at 22% 45%, #0e1c30 0%, #05080e 75%); }
+                  .top-bar { display: flex; justify-content: space-between; align-items: center; background-color: #0b111c; border: 1px solid #1e293b; border-radius: 10px; padding: 6px 14px; min-height: 44px; }
+                  .clock-group { display: flex; align-items: baseline; gap: 10px; }
+                  .clock-time { font-size: 22px; font-weight: 900; color: #ffffff; }
+                  .clock-date { font-size: 12px; font-weight: 700; color: #38bdf8; }
+                  .badges-group { display: flex; align-items: center; gap: 8px; }
+                  .badge { padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 800; border: 1px solid #1e293b; background-color: #111827; }
+                  .badge-eco { color: #38bdf8; border-color: #0284c7; background-color: #082032; cursor: pointer; }
+                  .badge-connected { color: #10b981 !important; border-color: #059669 !important; background-color: #06241b !important; }
+                  .btn-voice { background-color: #0c2d48; color: #38bdf8; border: 1px solid #0284c7; padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; }
+                  .main-workspace { flex: 1; display: flex; gap: 12px; margin: 10px 0; overflow: hidden; }
+                  .left-panel { width: 45%; background: linear-gradient(180deg, #0f1726 0%, #090e17 100%); border: 1px solid #1e293b; border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+                  .car-header-bar { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #94a3b8; }
+                  .btn-photo-pick { background-color: #152033; border: 1px solid #38bdf8; color: #38bdf8; padding: 4px 9px; border-radius: 6px; font-size: 10px; font-weight: 800; cursor: pointer; }
+                  .car-photo-stage { width: 100%; height: 158px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; margin: 2px 0; cursor: pointer; }
+                  #leafCarCanvas, #leafCarImg { width: 100%; height: 154px; object-fit: contain; display: block; }
+                  #leafCarImg { display: none; }
+                  .charging-pill { position: absolute; bottom: 4px; right: 4px; background-color: #064e3b; border: 1px solid #10b981; color: #34d399; font-size: 10px; font-weight: 900; padding: 3px 8px; border-radius: 6px; display: none; }
+                  .charging-pill.active { display: inline-block; }
+                  .telemetry-row { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: center; background-color: #070b12; border: 1px solid #1e293b; border-radius: 10px; padding: 6px 10px; }
+                  .metric-label { font-size: 9px; color: #94a3b8; text-transform: uppercase; font-weight: 800; display: block; margin-bottom: 2px; }
+                  .soc-value { font-size: 28px; font-weight: 900; color: #10b981; line-height: 1; }
+                  .gps-speed-box { border-left: 1px solid #1e293b; border-right: 1px solid #1e293b; text-align: center; padding: 0 6px; cursor: pointer; }
+                  .gps-speed-val { font-size: 38px; font-weight: 900; color: #38bdf8; line-height: 1; }
+                  .speed-limit-pill { display: inline-flex; align-items: center; justify-content: center; background-color: #ffffff; color: #05080e; border: 3px solid #ef4444; border-radius: 50%; width: 30px; height: 30px; font-size: 11px; font-weight: 900; cursor: pointer; }
+                  .overspeed-active { background-color: #450a0a !important; border-color: #ef4444 !important; }
+                  .range-value { font-size: 28px; font-weight: 900; color: #ffffff; line-height: 1; }
+                  .unit-text { font-size: 11px; color: #38bdf8; font-weight: 800; }
+                  .leaf-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 10px; }
+                  .l-bar { background-color: #1e293b; border-radius: 2px; }
+                  .l-bar.on-green { background-color: #10b981; }
+                  .l-bar.on-cyan { background-color: #38bdf8; }
+                  .l-bar.on-amber { background-color: #f59e0b; }
+                  input[type="range"] { width: 100%; height: 18px; background: #1e293b; border-radius: 6px; outline: none; -webkit-appearance: none; }
+                  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 18px; background: #38bdf8; border-radius: 5px; cursor: pointer; }
+                  .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+                  .btn-preset { background-color: #152033; border: 1px solid #293548; color: #e2e8f0; padding: 5px 4px; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; }
+                  .btn-preset:active { background-color: #38bdf8; color: #05080e; }
+                  .bms-footer { background-color: #060a11; border: 1px solid #1e293b; border-radius: 8px; padding: 5px 10px; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; color: #cbd5e1; }
+                  .bms-footer strong { color: #38bdf8; }
+                  .right-panel { width: 55%; display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); gap: 12px; }
+                  .app-tile { background: linear-gradient(145deg, #131d2e 0%, #0b111c 100%); border: 1px solid #243247; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; cursor: pointer; text-align: center; position: relative; }
+                  .app-tile:active { border-color: #38bdf8; background: #18263d; }
+                  .tile-badge { position: absolute; top: 10px; right: 10px; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background-color: #070b12; color: #38bdf8; border: 1px solid #1e293b; }
+                  .app-icon-box { width: 52px; height: 52px; border-radius: 13px; display: flex; align-items: center; justify-content: center; background-color: #0a101a; border: 1px solid #2c3e57; }
+                  .app-title { font-size: 18px; font-weight: 900; color: #ffffff; }
+                  .app-sub { font-size: 11px; color: #94a3b8; font-weight: 700; }
+                  .bottom-bar { display: flex; justify-content: space-between; align-items: center; background-color: #0b111c; border: 1px solid #1e293b; border-radius: 10px; padding: 6px 14px; min-height: 42px; gap: 10px; }
+                  .charger-status { font-size: 12px; font-weight: 800; color: #10b981; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                  .bottom-actions { display: flex; gap: 8px; }
+                  .btn-drawer { background-color: #152033; border: 1px solid #293548; color: #f8fafc; padding: 6px 12px; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+                  .btn-drawer-primary { background-color: #0c2d48; border: 1px solid #38bdf8; color: #38bdf8; }
+                  .toast-banner { position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%); background-color: #082032; border: 1px solid #38bdf8; color: #38bdf8; padding: 8px 18px; border-radius: 8px; font-size: 12px; font-weight: 800; z-index: 90; display: none; }
+                  .toast-banner.show { display: block; }
+              </style>
+          </head>
+          <body>
+              <div class="launcher-shell">
+                  <header class="top-bar">
+                      <div class="clock-group">
+                          <span id="clockTime" class="clock-time">22:15</span>
+                          <span id="clockDate" class="clock-date">Tue, Dec 15 • Wadduwa</span>
+                      </div>
+                      <div class="badges-group">
+                          <button class="btn-voice" onclick="speakWelcome()">🔊 Welcome Voice</button>
+                          <span class="badge badge-eco" id="wifiObdBadge" onclick="connectObdNow()">Wi-Fi OBD2 • TAP TO SYNC</span>
+                      </div>
+                  </header>
+
+                  <main class="main-workspace">
+                      <section class="left-panel">
+                          <div class="car-header-bar">
+                              <span style="color:#f8fafc;">SONAL'S NISSAN LEAF</span>
+                              <button class="btn-photo-pick" onclick="triggerCarPhotoPicker()">📷 Car Photo</button>
+                              <span id="gpsStatusLabel" style="color:#38bdf8;">GPS • READY</span>
+                          </div>
+
+                          <div class="car-photo-stage" onclick="triggerCarPhotoPicker()">
+                              <canvas id="leafCarCanvas"></canvas>
+                              <img id="leafCarImg" alt="Sonal's Nissan Leaf">
+                              <span id="chargingBadge" class="charging-pill">⚡ CHARGING ACTIVE</span>
+                          </div>
+
+                          <div class="telemetry-row" id="telemetryRow">
+                              <div>
+                                  <span class="metric-label" id="socSourceLabel">Manual / OBD SOC</span>
+                                  <span id="socDisplay" class="soc-value">80</span><span class="unit-text">%</span>
+                              </div>
+                              <div class="gps-speed-box" onclick="toggleSpeedSim()">
+                                  <span class="metric-label" id="gpsModeLabel">GPS Speed</span>
+                                  <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+                                      <span id="gpsSpeedDisplay" class="gps-speed-val">0</span>
+                                      <span id="roadLimitBadge" class="speed-limit-pill" onclick="event.stopPropagation(); cycleSpeedLimit();">60</span>
+                                  </div>
+                                  <span class="unit-text" style="display:block; font-size:10px;">km/h • Map Limit</span>
+                              </div>
+                              <div style="text-align: right;">
+                                  <span class="metric-label">Est. Range (<span id="effDisplay">7.8</span>)</span>
+                                  <span id="rangeDisplay" class="range-value">180</span><span class="unit-text">km</span>
+                              </div>
+                          </div>
+
+                          <div class="leaf-bars" id="leafBars"></div>
+
+                          <input type="range" id="socSlider" min="5" max="100" value="80" oninput="updateRange(this.value, false)">
+                          <div class="preset-row">
+                              <button class="btn-preset" onclick="updateRange(30, false)">30% Low</button>
+                              <button class="btn-preset" onclick="updateRange(80, false)">80% Daily</button>
+                              <button class="btn-preset" onclick="updateRange(100, false)">100% Trip</button>
+                          </div>
+
+                          <div class="bms-footer">
+                              <span>Pack: <strong id="sohDisplay">32kWh S-Volt</strong></span>
+                              <span>OBD: <strong id="obdStatusText">192.168.0.10</strong></span>
+                              <span>Usable: <strong id="kwhDisplay">23.1 kWh</strong></span>
+                          </div>
+                      </section>
+
+                      <section class="right-panel">
+                          <div class="app-tile" onclick="launchAndroidApp('com.Turbo3.Leaf_Spy_Pro', 'LeafSpy Pro')">
+                              <span class="tile-badge">WI-FI OBD2</span>
+                              <div class="app-icon-box">
+                                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2">
+                                      <rect x="2" y="7" width="18" height="11" rx="2"/><path d="M22 11v3M7 11v3M11 11v3M15 11v3"/>
+                                  </svg>
+                              </div>
+                              <div>
+                                  <div class="app-title">LeafSpy Pro</div>
+                                  <div class="app-sub">Wi-Fi ELM327 (32kWh S-Volt)</div>
+                              </div>
+                          </div>
+
+                          <div class="app-tile" onclick="openFmRadio()">
+                              <span class="tile-badge" id="radioBadge">TUNER</span>
+                              <div class="app-icon-box">
+                                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2.2">
+                                      <rect x="3" y="8" width="18" height="12" rx="2"/><path d="M7 8L17 3"/><circle cx="8" cy="14" r="2"/><path d="M13 12h5M13 16h5"/>
+                                  </svg>
+                              </div>
+                              <div>
+                                  <div class="app-title">FM Radio</div>
+                                  <div class="app-sub" id="radioTileSub">Head Unit FM / Dilmith FM</div>
+                              </div>
+                          </div>
+
+                          <div class="app-tile" onclick="launchAndroidApp('com.google.android.apps.maps', 'Google Maps')">
+                              <span class="tile-badge">GPS NAV</span>
+                              <div class="app-icon-box">
+                                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2">
+                                      <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.5"/>
+                                  </svg>
+                              </div>
+                              <div>
+                                  <div class="app-title">Navigation</div>
+                                  <div class="app-sub">Google Maps GPS</div>
+                              </div>
+                          </div>
+
+                          <div class="app-tile" onclick="launchAndroidApp('com.android.bluetooth', 'Bluetooth')">
+                              <span class="tile-badge">BT AUDIO</span>
+                              <div class="app-icon-box">
+                                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2.3">
+                                      <path d="M6.5 6.5l11 11L12 23V1l5.5 5.5-11 11"/>
+                                  </svg>
+                              </div>
+                              <div>
+                                  <div class="app-title">Bluetooth</div>
+                                  <div class="app-sub">Handsfree Calls & Music</div>
+                              </div>
+                          </div>
+                      </section>
+                  </main>
+
+                  <footer class="bottom-bar">
+                      <div class="charger-status" id="bottomChargerInfo" onclick="launchAndroidApp('lk.chargenet.app', 'ChargeNET Panadura')">
+                          ● ChargeNET / Panadura CHAdeMO (4.2 km) • Tap to Route
+                      </div>
+                      <div class="bottom-actions">
+                          <button class="btn-drawer" onclick="cycleCharger()">Next Charger</button>
+                          <button class="btn-drawer" onclick="launchAndroidApp('com.android.settings', 'Settings')">Settings</button>
+                          <button class="btn-drawer btn-drawer-primary" onclick="openNativeAllApps()">⊞ All Apps</button>
+                      </div>
+                  </footer>
+              </div>
+
+              <div id="toastBanner" class="toast-banner"></div>
+
+              <script>
+                  var radioPlaying = false;
+                  var chargerIdx = 0;
+                  var toastTimer = null;
+                  var speedSimTimer = null;
+                  var currentRoadLimit = 60;
+                  var lastLimitFetchTime = 0;
+                  var lastAlarmTime = 0;
+                  var lastRealObdTime = 0;
+
+                  var chargers = [
+                      "● ChargeNET / Panadura CHAdeMO (4.2 km) • Tap to Route",
+                      "● eMotion Fast DC / Kalutara North (8.5 km) • Tap to Route",
+                      "● Galle Rd Type-2 AC / Wadduwa Town (1.4 km) • Tap to Route"
+                  ];
+
+                  function openNativeAllApps() {
+                      if (window.AndroidCar && typeof window.AndroidCar.showAllAppsDialog === 'function') {
+                          window.AndroidCar.showAllAppsDialog();
+                      } else {
+                          showToast('Opening All Player Apps...');
+                      }
+                  }
+
+                  function triggerCarPhotoPicker() {
+                      if (window.AndroidCar && typeof window.AndroidCar.pickImage === 'function') {
+                          window.AndroidCar.pickImage();
+                      } else {
+                          showToast('Select Nissan Leaf Photo');
+                      }
+                  }
+
+                  function onNativeImageSaved(fileUrl) {
+                      if (!fileUrl) return;
+                      try { localStorage.setItem('sonal_leaf_file_url', fileUrl); } catch (e) {}
+                      showSavedCarImage(fileUrl);
+                      showToast('Nissan Leaf Photo Updated!');
+                  }
+
+                  function showSavedCarImage(fileUrl) {
+                      var canvas = document.getElementById('leafCarCanvas');
+                      var img = document.getElementById('leafCarImg');
+                      if (!img) return;
+                      img.onload = function() {
+                          if (canvas) canvas.style.display = 'none';
+                          img.style.display = 'block';
+                      };
+                      img.onerror = function() {
+                          img.style.display = 'none';
+                          if (canvas) { canvas.style.display = 'block'; drawCleanFallbackLeaf(); }
+                      };
+                      img.src = fileUrl;
+                  }
+
+                  function drawCleanFallbackLeaf() {
+                      var canvas = document.getElementById('leafCarCanvas');
+                      if (!canvas) return;
+                      var ctx = canvas.getContext('2d');
+                      canvas.width = 460;
+                      canvas.height = 135;
+                      ctx.clearRect(0, 0, 460, 135);
+                      ctx.fillStyle = "rgba(0,0,0,0.65)";
+                      ctx.beginPath();
+                      ctx.ellipse(230, 123, 190, 5, 0, 0, Math.PI * 2);
+                      ctx.fill();
+                      var grad = ctx.createLinearGradient(30, 30, 420, 105);
+                      grad.addColorStop(0, "#1e293b");
+                      grad.addColorStop(0.5, "#0f172a");
+                      grad.addColorStop(1, "#020617");
+                      ctx.fillStyle = grad;
+                      ctx.strokeStyle = "#475569";
+                      ctx.lineWidth = 1.5;
+                      ctx.beginPath();
+                      ctx.moveTo(22, 96);
+                      ctx.quadraticCurveTo(20, 76, 34, 69);
+                      ctx.lineTo(88, 62);
+                      ctx.lineTo(158, 34);
+                      ctx.quadraticCurveTo(250, 26, 346, 34);
+                      ctx.lineTo(388, 38);
+                      ctx.lineTo(418, 58);
+                      ctx.quadraticCurveTo(437, 74, 434, 96);
+                      ctx.lineTo(430, 105);
+                      ctx.lineTo(32, 105);
+                      ctx.closePath();
+                      ctx.fill();
+                      ctx.stroke();
+                      ctx.fillStyle = "#1e293b";
+                      ctx.beginPath();
+                      ctx.moveTo(160, 60); ctx.lineTo(164, 43); ctx.lineTo(254, 34); ctx.lineTo(252, 60); ctx.closePath(); ctx.fill();
+                      ctx.beginPath();
+                      ctx.moveTo(260, 60); ctx.lineTo(262, 34); ctx.lineTo(346, 39); ctx.lineTo(340, 60); ctx.closePath(); ctx.fill();
+                      ctx.fillStyle = "#38bdf8";
+                      ctx.beginPath();
+                      ctx.moveTo(35, 69); ctx.lineTo(92, 59); ctx.lineTo(44, 72); ctx.closePath(); ctx.fill();
+                      ctx.fillRect(386, 40, 6, 22);
+                      [115, 375].forEach(function(wx) {
+                          ctx.fillStyle = "#06080d"; ctx.beginPath(); ctx.arc(wx, 105, 22, 0, Math.PI * 2); ctx.fill();
+                          ctx.fillStyle = "#cbd5e1"; ctx.beginPath(); ctx.arc(wx, 105, 14, 0, Math.PI * 2); ctx.fill();
+                          ctx.fillStyle = "#1e293b"; ctx.beginPath(); ctx.arc(wx, 105, 6, 0, Math.PI * 2); ctx.fill();
+                      });
+                  }
+
+                  function showToast(msg) {
+                      var banner = document.getElementById('toastBanner');
+                      if (!banner) return;
+                      banner.textContent = msg;
+                      banner.classList.add('show');
+                      clearTimeout(toastTimer);
+                      toastTimer = setTimeout(function() { banner.classList.remove('show'); }, 3500);
+                  }
+
+                  function speakWelcome() {
+                      var phrase = "Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.";
+                      showToast("🔔 " + phrase);
+                      if (window.AndroidCar && typeof window.AndroidCar.speak === 'function') {
+                          window.AndroidCar.speak(phrase);
+                          return;
+                      }
+                      if ('speechSynthesis' in window) {
+                          try {
+                              window.speechSynthesis.cancel();
+                              var msg = new SpeechSynthesisUtterance(phrase);
+                              msg.lang = 'en-US';
+                              msg.rate = 0.95;
+                              window.speechSynthesis.speak(msg);
+                          } catch (e) {}
+                      }
+                  }
+
+                  function connectObdNow() {
+                      showToast("Syncing Wi-Fi OBD2 (192.168.0.10:35000)...");
+                      if (window.AndroidCar && typeof window.AndroidCar.pollObdNow === 'function') {
+                          window.AndroidCar.pollObdNow();
+                      } else {
+                          launchAndroidApp('android.settings.WIFI_SETTINGS', 'Wi-Fi Settings');
+                      }
+                  }
+
+                  function updateObdLiveData(socPercent, isCharging, sohPercent, statusMsg) {
+                      var badge = document.getElementById('wifiObdBadge');
+                      var obdText = document.getElementById('obdStatusText');
+                      var srcLabel = document.getElementById('socSourceLabel');
+                      var chargePill = document.getElementById('chargingBadge');
+                      var sohEl = document.getElementById('sohDisplay');
+
+                      if (socPercent > 0 && socPercent <= 100) {
+                          lastRealObdTime = Date.now();
+                          updateRange(socPercent, true);
+                          if (srcLabel) srcLabel.textContent = isCharging ? '⚡ OBD2 CHARGING' : '● LIVE OBD2 SOC';
+                          if (badge) {
+                              badge.textContent = isCharging ? ('⚡ CHARGING • ' + Math.round(socPercent) + '%') : ('OBD2 LIVE • ' + Math.round(socPercent) + '%');
+                              badge.classList.add('badge-connected');
+                          }
+                          if (obdText) obdText.textContent = 'CONNECTED';
+                          if (sohPercent > 0 && sohEl) sohEl.textContent = '32kWh (' + Math.round(sohPercent) + '% SOH)';
+                          if (chargePill) {
+                              if (isCharging) chargePill.classList.add('active');
+                              else chargePill.classList.remove('active');
+                          }
+                      } else {
+                          if (badge && Date.now() - lastRealObdTime > 12000) {
+                              badge.textContent = statusMsg || 'Wi-Fi OBD2 • TAP TO SYNC';
+                              badge.classList.remove('badge-connected');
+                          }
+                          if (obdText && Date.now() - lastRealObdTime > 12000) obdText.textContent = '192.168.0.10';
+                      }
+                  }
+
+                  function playOverspeedAlarm() {
+                      var now = Date.now();
+                      if (now - lastAlarmTime < 2200) return;
+                      lastAlarmTime = now;
+                      if (window.AndroidCar && typeof window.AndroidCar.beepAlarm === 'function') {
+                          window.AndroidCar.beepAlarm();
+                      }
+                  }
+
+                  function cycleSpeedLimit() {
+                      var limits = [40, 50, 60, 70, 100];
+                      var nextIdx = (limits.indexOf(currentRoadLimit) + 1) % limits.length;
+                      currentRoadLimit = limits[nextIdx];
+                      var badge = document.getElementById('roadLimitBadge');
+                      if (badge) badge.textContent = currentRoadLimit;
+                      showToast('Speed Limit: ' + currentRoadLimit + ' km/h');
+                  }
+
+                  function fetchMapRoadSpeedLimit(lat, lon) {
+                      if (!lat || !lon) return;
+                      var now = Date.now();
+                      if (now - lastLimitFetchTime < 30000) return;
+                      lastLimitFetchTime = now;
+                      var query = '[out:json][timeout:5];way(around:45,' + lat + ',' + lon + ')["maxspeed"];out tags 1;';
+                      fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query))
+                          .then(function(res) { return res.json(); })
+                          .then(function(data) {
+                              if (data && data.elements && data.elements.length > 0 && data.elements[0].tags.maxspeed) {
+                                  var parsed = parseInt(data.elements[0].tags.maxspeed, 10);
+                                  if (!isNaN(parsed) && parsed > 10) {
+                                      currentRoadLimit = parsed;
+                                      var badge = document.getElementById('roadLimitBadge');
+                                      if (badge) badge.textContent = currentRoadLimit;
+                                  }
+                              }
+                          })
+                          .catch(function() {});
+                  }
+
+                  function updateGpsSpeed(kmh, lat, lon) {
+                      if (lat && lon) fetchMapRoadSpeedLimit(lat, lon);
+                      var speed = Math.max(0, Math.round(kmh || 0));
+                      var speedEl = document.getElementById('gpsSpeedDisplay');
+                      var statusEl = document.getElementById('gpsStatusLabel');
+                      var rowEl = document.getElementById('telemetryRow');
+                      var isOver = speed > currentRoadLimit;
+
+                      if (speedEl) {
+                          speedEl.textContent = speed;
+                          speedEl.style.color = isOver ? '#ef4444' : (speed > 0 ? '#10b981' : '#38bdf8');
+                      }
+                      if (rowEl) {
+                          if (isOver) rowEl.classList.add('overspeed-active');
+                          else rowEl.classList.remove('overspeed-active');
+                      }
+                      if (statusEl) {
+                          if (isOver) {
+                              statusEl.textContent = '⚠ OVERSPEED (' + speed + '/' + currentRoadLimit + ')';
+                              statusEl.style.color = '#ef4444';
+                              playOverspeedAlarm();
+                          } else {
+                              statusEl.textContent = speed > 0 ? ('GPS • ' + speed + ' KM/H') : 'GPS LOCKED • 0 KM/H';
+                              statusEl.style.color = '#10b981';
+                          }
+                      }
+                  }
+
+                  function toggleSpeedSim() {
+                      var modeEl = document.getElementById('gpsModeLabel');
+                      if (speedSimTimer) {
+                          clearInterval(speedSimTimer);
+                          speedSimTimer = null;
+                          if (modeEl) modeEl.textContent = 'GPS Speed';
+                          updateGpsSpeed(0);
+                          showToast('GPS Demo Stopped');
+                      } else {
+                          var demoSpeed = 48;
+                          if (modeEl) modeEl.textContent = 'GPS Demo';
+                          showToast('Testing GPS Speed...');
+                          updateGpsSpeed(demoSpeed);
+                          speedSimTimer = setInterval(function() {
+                              demoSpeed += 7;
+                              if (demoSpeed > currentRoadLimit + 18) demoSpeed = 45;
+                              updateGpsSpeed(demoSpeed);
+                          }, 1100);
+                      }
+                  }
+
+                  function openFmRadio() {
+                      radioPlaying = !radioPlaying;
+                      var badge = document.getElementById('radioBadge');
+                      var sub = document.getElementById('radioTileSub');
+                      if (radioPlaying) {
+                          if (badge) { badge.textContent = 'FM ACTIVE'; badge.style.color = '#10b981'; }
+                          if (sub) sub.textContent = 'Head Unit FM Tuner Active';
+                          launchAndroidApp('com.android.fmradio', 'FM Radio');
+                      } else {
+                          if (badge) { badge.textContent = 'TUNER'; badge.style.color = '#38bdf8'; }
+                          if (sub) sub.textContent = 'Head Unit FM / Dilmith FM';
+                      }
+                  }
+
+                  function updateClock() {
+                      var now = new Date();
+                      var h = String(now.getHours()).padStart(2, '0');
+                      var m = String(now.getMinutes()).padStart(2, '0');
+                      document.getElementById('clockTime').textContent = h + ':' + m;
+                      var days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                      document.getElementById('clockDate').textContent = days[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate() + ' • Wadduwa';
+                  }
+
+                  function renderLeafBars(soc) {
+                      var container = document.getElementById('leafBars');
+                      if (!container) return;
+                      var activeBars = Math.round((soc / 100) * 12);
+                      var html = '';
+                      for (var i = 1; i <= 12; i++) {
+                          var cls = 'l-bar';
+                          if (i <= activeBars) {
+                              if (soc <= 30) cls += ' on-amber';
+                              else if (i <= 9) cls += ' on-cyan';
+                              else cls += ' on-green';
+                          }
+                          html += '<div class="' + cls + '"></div>';
+                      }
+                      container.innerHTML = html;
+                  }
+
+                  function updateRange(socVal, isFromObd) {
+                      var soc = Math.round(parseFloat(socVal));
+                      if (isNaN(soc)) return;
+                      document.getElementById('socSlider').value = soc;
+                      document.getElementById('socDisplay').textContent = soc;
+                      if (!isFromObd) {
+                          var srcLabel = document.getElementById('socSourceLabel');
+                          if (srcLabel) srcLabel.textContent = 'Manual / OBD SOC';
+                      }
+                      var usableKwh = (soc / 100) * 28.85;
+                      var eff = 7.8;
+                      var estRange = Math.round(usableKwh * eff);
+                      document.getElementById('effDisplay').textContent = eff.toFixed(1);
+                      document.getElementById('rangeDisplay').textContent = estRange;
+                      document.getElementById('kwhDisplay').textContent = usableKwh.toFixed(1) + ' kWh';
+                      document.getElementById('socDisplay').style.color = soc <= 30 ? '#f59e0b' : '#10b981';
+                      renderLeafBars(soc);
+                  }
+
+                  function cycleCharger() {
+                      chargerIdx = (chargerIdx + 1) % chargers.length;
+                      document.getElementById('bottomChargerInfo').textContent = chargers[chargerIdx];
+                  }
+
+                  function launchAndroidApp(pkg, label) {
+                      showToast('Opening ' + label + '...');
+                      if (window.AndroidCar && typeof window.AndroidCar.openApp === 'function') {
+                          window.AndroidCar.openApp(pkg);
+                      }
+                  }
+
+                  drawCleanFallbackLeaf();
+                  try {
+                      var savedUrl = localStorage.getItem('sonal_leaf_file_url');
+                      if (savedUrl) showSavedCarImage(savedUrl);
+                  } catch (e) {}
+
+                  updateClock();
+                  updateRange(80, false);
+                  setInterval(updateClock, 15000);
+              </script>
+          </body>
+          </html>
+          EOF
+
           cat << 'EOF' > app/src/main/java/com/sonal/leafaze0launcher/MainActivity.kt
           package com.sonal.leafaze0launcher
 
           import android.Manifest
           import android.app.Activity
+          import android.app.AlertDialog
           import android.content.Context
           import android.content.Intent
           import android.content.pm.PackageManager
           import android.graphics.Bitmap
           import android.graphics.BitmapFactory
-          import android.graphics.Canvas
-          import android.graphics.drawable.BitmapDrawable
+          import android.graphics.Color
           import android.graphics.drawable.Drawable
           import android.location.Location
           import android.location.LocationListener
@@ -147,17 +682,20 @@ jobs:
           import android.os.Looper
           import android.provider.Settings
           import android.speech.tts.TextToSpeech
-          import android.util.Base64
+          import android.view.Gravity
           import android.view.View
-          import android.webkit.GeolocationPermissions
+          import android.view.ViewGroup
           import android.webkit.JavascriptInterface
-          import android.webkit.ValueCallback
-          import android.webkit.WebChromeClient
           import android.webkit.WebSettings
           import android.webkit.WebView
-          import org.json.JSONArray
-          import org.json.JSONObject
-          import java.io.ByteArrayOutputStream
+          import android.widget.BaseAdapter
+          import android.widget.GridView
+          import android.widget.ImageView
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
+          import java.io.File
+          import java.io.FileOutputStream
           import java.io.InputStream
           import java.io.OutputStream
           import java.net.InetSocketAddress
@@ -174,9 +712,10 @@ jobs:
               private var locationManager: LocationManager? = null
               private var lastGpsLocation: Location? = null
               private var hasSpokenBoot = false
-              private var filePathCallback: ValueCallback<Array<Uri>>? = null
-              private val bgExecutor = Executors.newCachedThreadPool()
+              private val bgExecutor = Executors.newSingleThreadExecutor()
               private var isRunning = true
+
+              data class AppEntry(val label: String, val pkg: String, val icon: Drawable)
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -185,7 +724,6 @@ jobs:
                           or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
 
                   tts = TextToSpeech(this, this)
-                  startGpsSpeedTracker()
 
                   webView = WebView(this).apply {
                       setLayerType(View.LAYER_TYPE_HARDWARE, null)
@@ -194,71 +732,132 @@ jobs:
                           domStorageEnabled = true
                           allowFileAccess = true
                           allowContentAccess = true
-                          setGeolocationEnabled(true)
-                          mediaPlaybackRequiresUserGesture = false
                           cacheMode = WebSettings.LOAD_NO_CACHE
-                      }
-                      webChromeClient = object : WebChromeClient() {
-                          override fun onGeolocationPermissionsShowPrompt(
-                              origin: String?,
-                              callback: GeolocationPermissions.Callback?
-                          ) {
-                              callback?.invoke(origin, true, false)
-                          }
-
-                          override fun onShowFileChooser(
-                              webView: WebView?,
-                              filePathCallback: ValueCallback<Array<Uri>>?,
-                              fileChooserParams: FileChooserParams?
-                          ): Boolean {
-                              this@MainActivity.filePathCallback?.onReceiveValue(null)
-                              this@MainActivity.filePathCallback = filePathCallback
-                              openNativeGallery()
-                              return true
-                          }
                       }
                       addJavascriptInterface(LowRamCarBridge(this@MainActivity), "AndroidCar")
                       loadUrl("file:///android_asset/index.html")
                   }
                   setContentView(webView)
-                  startWifiObd2Poller()
+
+                  Handler(Looper.getMainLooper()).postDelayed({
+                      if (!hasSpokenBoot) {
+                          hasSpokenBoot = true
+                          speakNow("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
+                      }
+                      startGpsSpeedTracker()
+                      startWifiObd2Poller()
+                  }, 1500)
+              }
+
+              private fun showNativeAppDrawer() {
+                  val pm = packageManager
+                  val seen = HashSet<String>()
+                  val apps = mutableListOf<AppEntry>()
+
+                  val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                      addCategory(Intent.CATEGORY_LAUNCHER)
+                  }
+                  for (ri in pm.queryIntentActivities(mainIntent, 0)) {
+                      val pkg = ri.activityInfo?.packageName ?: continue
+                      if (pkg == packageName || seen.contains(pkg)) continue
+                      seen.add(pkg)
+                      apps.add(AppEntry(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm)))
+                  }
+
+                  for (appInfo in pm.getInstalledApplications(0)) {
+                      val pkg = appInfo.packageName ?: continue
+                      if (pkg == packageName || seen.contains(pkg)) continue
+                      if (pm.getLaunchIntentForPackage(pkg) == null) continue
+                      seen.add(pkg)
+                      apps.add(AppEntry(pm.getApplicationLabel(appInfo).toString(), pkg, pm.getApplicationIcon(appInfo)))
+                  }
+
+                  apps.sortBy { it.label.lowercase(Locale.US) }
+
+                  val grid = GridView(this).apply {
+                      numColumns = 5
+                      verticalSpacing = 18
+                      horizontalSpacing = 12
+                      setPadding(20, 20, 20, 20)
+                      setBackgroundColor(Color.parseColor("#0F172A"))
+                  }
+
+                  val dialog = AlertDialog.Builder(this)
+                      .setTitle("All Player Apps (${apps.size})")
+                      .setView(grid)
+                      .setNegativeButton("Close", null)
+                      .create()
+
+                  grid.adapter = object : BaseAdapter() {
+                      override fun getCount(): Int = apps.size
+                      override fun getItem(position: Int): Any = apps[position]
+                      override fun getItemId(position: Int): Long = position.toLong()
+                      override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                          val item = apps[position]
+                          val box = LinearLayout(this@MainActivity).apply {
+                              orientation = LinearLayout.VERTICAL
+                              gravity = Gravity.CENTER
+                              setPadding(8, 12, 8, 12)
+                              setBackgroundColor(Color.parseColor("#1E293B"))
+                          }
+                          val iv = ImageView(this@MainActivity).apply {
+                              setImageDrawable(item.icon)
+                              layoutParams = LinearLayout.LayoutParams(68, 68)
+                          }
+                          val tv = TextView(this@MainActivity).apply {
+                              text = item.label
+                              setTextColor(Color.WHITE)
+                              textSize = 12f
+                              maxLines = 1
+                              gravity = Gravity.CENTER
+                              setPadding(0, 8, 0, 0)
+                          }
+                          box.addView(iv)
+                          box.addView(tv)
+                          box.setOnClickListener {
+                              dialog.dismiss()
+                              launchPkg(item.pkg)
+                          }
+                          return box
+                      }
+                  }
+                  dialog.show()
               }
 
               private fun openNativeGallery() {
                   try {
-                      val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                          addCategory(Intent.CATEGORY_OPENABLE)
-                          type = "image/*"
-                      }
-                      startActivityForResult(Intent.createChooser(intent, "Select Nissan Leaf Photo"), 202)
+                      val intent = Intent(Intent.ACTION_PICK).apply { type = "image/*" }
+                      startActivityForResult(intent, 202)
                   } catch (e: Exception) {
-                      filePathCallback?.onReceiveValue(null)
-                      filePathCallback = null
+                      try {
+                          val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                              addCategory(Intent.CATEGORY_OPENABLE)
+                              type = "image/*"
+                          }
+                          startActivityForResult(fallback, 202)
+                      } catch (ex: Exception) {
+                          Toast.makeText(this, "No Gallery App Found", Toast.LENGTH_SHORT).show()
+                      }
                   }
               }
 
               override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
                   super.onActivityResult(requestCode, resultCode, data)
-                  if (requestCode == 202) {
-                      val uri = if (resultCode == RESULT_OK) data?.data else null
-                      if (filePathCallback != null) {
-                          filePathCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
-                          filePathCallback = null
-                      }
-                      if (uri != null) {
-                          encodeAndSendImageToWeb(uri)
-                      }
+                  if (requestCode == 202 && resultCode == RESULT_OK) {
+                      val uri = data?.data ?: return
+                      savePickedPhotoLocally(uri)
                   }
               }
 
-              private fun encodeAndSendImageToWeb(uri: Uri) {
+              private fun savePickedPhotoLocally(uri: Uri) {
                   bgExecutor.execute {
                       try {
                           val input = contentResolver.openInputStream(uri) ?: return@execute
                           val orig = BitmapFactory.decodeStream(input)
                           input.close()
                           if (orig == null) return@execute
-                          val maxW = 800
+
+                          val maxW = 720
                           val scale = if (orig.width > maxW) maxW.toFloat() / orig.width else 1f
                           val scaled = Bitmap.createScaledBitmap(
                               orig,
@@ -266,80 +865,15 @@ jobs:
                               (orig.height * scale).toInt(),
                               true
                           )
-                          val baos = ByteArrayOutputStream()
-                          scaled.compress(Bitmap.CompressFormat.PNG, 95, baos)
-                          val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-                          val dataUrl = "data:image/png;base64,$b64"
+
+                          val outFile = File(filesDir, "sonal_leaf_custom.png")
+                          FileOutputStream(outFile).use { fos ->
+                              scaled.compress(Bitmap.CompressFormat.PNG, 95, fos)
+                          }
+
+                          val fileUrl = "file://${outFile.absolutePath}?t=${System.currentTimeMillis()}"
                           runOnUiThread {
-                              webView.evaluateJavascript("onNativeImagePicked('$dataUrl');", null)
-                          }
-                      } catch (e: Exception) {}
-                  }
-              }
-
-              private fun drawableToBase64(drawable: Drawable): String {
-                  return try {
-                      val bmp = if (drawable is BitmapDrawable && drawable.bitmap != null) {
-                          Bitmap.createScaledBitmap(drawable.bitmap, 64, 64, true)
-                      } else {
-                          val b = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-                          val c = Canvas(b)
-                          drawable.setBounds(0, 0, 64, 64)
-                          drawable.draw(c)
-                          b
-                      }
-                      val baos = ByteArrayOutputStream()
-                      bmp.compress(Bitmap.CompressFormat.PNG, 85, baos)
-                      Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-                  } catch (e: Exception) {
-                      ""
-                  }
-              }
-
-              private fun fetchAllInstalledApps() {
-                  bgExecutor.execute {
-                      try {
-                          val pm = packageManager
-                          val seen = HashSet<String>()
-                          val list = mutableListOf<Triple<String, String, String>>()
-
-                          val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
-                              addCategory(Intent.CATEGORY_LAUNCHER)
-                          }
-                          val resolveInfos = pm.queryIntentActivities(mainIntent, 0)
-                          for (ri in resolveInfos) {
-                              val pkg = ri.activityInfo?.packageName ?: continue
-                              if (pkg == packageName || seen.contains(pkg)) continue
-                              seen.add(pkg)
-                              val label = ri.loadLabel(pm)?.toString() ?: pkg
-                              val iconB64 = try { drawableToBase64(ri.loadIcon(pm)) } catch (e: Exception) { "" }
-                              list.add(Triple(label, pkg, iconB64))
-                          }
-
-                          val allInstalled = pm.getInstalledApplications(0)
-                          for (appInfo in allInstalled) {
-                              val pkg = appInfo.packageName ?: continue
-                              if (pkg == packageName || seen.contains(pkg)) continue
-                              if (pm.getLaunchIntentForPackage(pkg) == null) continue
-                              seen.add(pkg)
-                              val label = pm.getApplicationLabel(appInfo)?.toString() ?: pkg
-                              val iconB64 = try { drawableToBase64(pm.getApplicationIcon(appInfo)) } catch (e: Exception) { "" }
-                              list.add(Triple(label, pkg, iconB64))
-                          }
-
-                          list.sortBy { it.first.lowercase(Locale.US) }
-
-                          val arr = JSONArray()
-                          for ((name, pkg, icon) in list) {
-                              val obj = JSONObject()
-                              obj.put("name", name)
-                              obj.put("pkg", pkg)
-                              obj.put("icon", icon)
-                              arr.put(obj)
-                          }
-                          val escaped = JSONObject.quote(arr.toString())
-                          runOnUiThread {
-                              webView.evaluateJavascript("onInstalledAppsLoaded($escaped);", null)
+                              webView.evaluateJavascript("onNativeImageSaved('$fileUrl');", null)
                           }
                       } catch (e: Exception) {}
                   }
@@ -349,50 +883,54 @@ jobs:
                   bgExecutor.execute {
                       while (isRunning) {
                           pollNissanLeafObdOnce()
-                          try {
-                              Thread.sleep(3500)
-                          } catch (e: InterruptedException) {
-                              break
-                          }
+                          try { Thread.sleep(3500) } catch (e: InterruptedException) { break }
                       }
                   }
               }
 
               private fun pollNissanLeafObdOnce() {
-                  var socket: Socket? = null
-                  try {
-                      socket = Socket()
-                      socket.connect(InetSocketAddress("192.168.0.10", 35000), 1800)
-                      socket.soTimeout = 1800
-                      val out = socket.getOutputStream()
-                      val inp = socket.getInputStream()
+                  val hosts = listOf("192.168.0.10", "192.168.1.10", "192.168.0.123")
+                  val ports = listOf(35000, 23, 8080)
+                  for (host in hosts) {
+                      for (port in ports) {
+                          var socket: Socket? = null
+                          try {
+                              socket = Socket()
+                              socket.connect(InetSocketAddress(host, port), 900)
+                              socket.soTimeout = 1400
+                              val out = socket.getOutputStream()
+                              val inp = socket.getInputStream()
 
-                      sendObdCmd(out, inp, "ATZ")
-                      sendObdCmd(out, inp, "ATE0")
-                      sendObdCmd(out, inp, "ATL0")
-                      sendObdCmd(out, inp, "ATS0")
-                      sendObdCmd(out, inp, "ATH0")
-                      sendObdCmd(out, inp, "ATSP6")
-                      sendObdCmd(out, inp, "ATSH79B")
-                      sendObdCmd(out, inp, "ATCRA7BB")
-                      sendObdCmd(out, inp, "ATFCSH79B")
-                      sendObdCmd(out, inp, "ATFCSD300000")
-                      sendObdCmd(out, inp, "ATFCSM1")
+                              sendObdCmd(out, inp, "ATE0")
+                              sendObdCmd(out, inp, "ATL0")
+                              sendObdCmd(out, inp, "ATS0")
+                              sendObdCmd(out, inp, "ATH0")
+                              sendObdCmd(out, inp, "ATSP6")
+                              sendObdCmd(out, inp, "ATSH79B")
+                              sendObdCmd(out, inp, "ATCRA7BB")
+                              sendObdCmd(out, inp, "ATFCSH79B")
+                              sendObdCmd(out, inp, "ATFCSD300000")
+                              sendObdCmd(out, inp, "ATFCSM1")
 
-                      val resp = sendObdCmd(out, inp, "2101")
-                      val parsed = parseLeaf2101(resp)
-                      if (parsed != null) {
-                          val (soc, isCharging, soh) = parsed
-                          runOnUiThread {
-                              webView.evaluateJavascript("updateObdLiveData($soc, $isCharging, $soh, 'OBD2 LIVE');", null)
+                              val resp = sendObdCmd(out, inp, "2101")
+                              val parsed = parseLeaf2101(resp)
+                              if (parsed != null) {
+                                  val (soc, isCharging, soh) = parsed
+                                  runOnUiThread {
+                                      webView.evaluateJavascript("updateObdLiveData($soc, $isCharging, $soh, 'OBD2 LIVE');", null)
+                                  }
+                                  return
+                              } else {
+                                  runOnUiThread {
+                                      webView.evaluateJavascript("updateObdLiveData(0, false, 0, 'OBD2 CONNECTED • SYNCING');", null)
+                                  }
+                                  return
+                              }
+                          } catch (e: Exception) {
+                          } finally {
+                              try { socket?.close() } catch (e: Exception) {}
                           }
                       }
-                  } catch (e: Exception) {
-                      runOnUiThread {
-                          webView.evaluateJavascript("updateObdLiveData(0, false, 0, 'Wi-Fi OBD2 • READY');", null)
-                      }
-                  } finally {
-                      try { socket?.close() } catch (e: Exception) {}
                   }
               }
 
@@ -400,18 +938,17 @@ jobs:
                   out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
                   out.flush()
                   val sb = StringBuilder()
-                  val buf = ByteArray(256)
+                  val buf = ByteArray(512)
                   val start = System.currentTimeMillis()
-                  while (System.currentTimeMillis() - start < 1200) {
+                  while (System.currentTimeMillis() - start < 1100) {
                       if (inp.available() > 0) {
                           val len = inp.read(buf)
                           if (len > 0) {
-                              val chunk = String(buf, 0, len, Charsets.US_ASCII)
-                              sb.append(chunk)
+                              sb.append(String(buf, 0, len, Charsets.US_ASCII))
                               if (sb.contains(">")) break
                           }
                       } else {
-                          Thread.sleep(30)
+                          Thread.sleep(25)
                       }
                   }
                   return sb.toString()
@@ -425,9 +962,7 @@ jobs:
 
                   val payload = StringBuilder()
                   for (line in lines) {
-                      if (line.length > 2) {
-                          payload.append(line.substring(2))
-                      }
+                      if (line.length > 2) payload.append(line.substring(2))
                   }
                   val hex = payload.toString()
                   if (hex.length < 72) return null
@@ -454,19 +989,16 @@ jobs:
 
               private fun startGpsSpeedTracker() {
                   locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-                  val fineGranted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                  val coarseGranted = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                  if (fineGranted || coarseGranted) {
-                      try {
-                          if (locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
-                              locationManager?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 700L, 0f, this)
-                          }
-                      } catch (e: Exception) {}
-                      try {
-                          if (locationManager?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true) {
-                              locationManager?.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1500L, 0f, this)
-                          }
-                      } catch (e: Exception) {}
+                  val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                  val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                  if (fine || coarse) {
+                      listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER).forEach { prov ->
+                          try {
+                              if (locationManager?.allProviders?.contains(prov) == true) {
+                                  locationManager?.requestLocationUpdates(prov, 800L, 0f, this)
+                              }
+                          } catch (e: Exception) {}
+                      }
                   } else {
                       requestPermissions(
                           arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -488,10 +1020,8 @@ jobs:
                   if (speedMps <= 0.1f && prev != null) {
                       val dtSec = (location.time - prev.time) / 1000.0f
                       if (dtSec in 0.4f..10.0f) {
-                          val distMeters = prev.distanceTo(location)
-                          if (distMeters > 1.2f) {
-                              speedMps = distMeters / dtSec
-                          }
+                          val dist = prev.distanceTo(location)
+                          if (dist > 1.2f) speedMps = dist / dtSec
                       }
                   }
                   lastGpsLocation = location
@@ -510,31 +1040,28 @@ jobs:
                       tts?.setSpeechRate(0.95f)
                       ttsReady = true
                   }
-                  if (!hasSpokenBoot) {
-                      hasSpokenBoot = true
-                      Handler(Looper.getMainLooper()).postDelayed({
-                          speakDualEngine("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
-                      }, 700)
-                  }
               }
 
-              private fun speakDualEngine(text: String) {
+              private fun speakNow(text: String) {
                   try {
                       val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
                       val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                       if (am.getStreamVolume(AudioManager.STREAM_MUSIC) < maxVol / 2) {
-                          am.setStreamVolume(AudioManager.STREAM_MUSIC, (maxVol * 0.8).toInt(), 0)
+                          am.setStreamVolume(AudioManager.STREAM_MUSIC, (maxVol * 0.85).toInt(), 0)
                       }
                       val toneGen = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
                       toneGen.startTone(ToneGenerator.TONE_PROP_BEEP2, 350)
                   } catch (e: Exception) {}
 
                   Handler(Looper.getMainLooper()).postDelayed({
+                      var spokeTts = false
                       if (ttsReady && tts != null) {
                           val res = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "SONAL_VOICE")
-                          if (res == TextToSpeech.SUCCESS) return@postDelayed
+                          if (res == TextToSpeech.SUCCESS) spokeTts = true
                       }
-                      playFallbackVoiceMp3(text)
+                      if (!spokeTts) {
+                          playFallbackVoiceMp3(text)
+                      }
                   }, 450)
               }
 
@@ -557,6 +1084,26 @@ jobs:
                   } catch (e: Exception) {}
               }
 
+              private fun launchPkg(packageName: String) {
+                  val intent = packageManager.getLaunchIntentForPackage(packageName)
+                  if (intent != null) {
+                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      startActivity(intent)
+                      return
+                  }
+                  when {
+                      packageName.contains("WIFI_SETTINGS") -> {
+                          startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                      }
+                      packageName.contains("bluetooth") -> {
+                          startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                      }
+                      else -> {
+                          startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                      }
+                  }
+              }
+
               override fun onDestroy() {
                   isRunning = false
                   bgExecutor.shutdownNow()
@@ -569,45 +1116,24 @@ jobs:
 
               inner class LowRamCarBridge(private val ctx: Context) {
                   @JavascriptInterface
-                  fun speak(text: String) {
-                      speakDualEngine(text)
+                  fun speak(text: String) { runOnUiThread { speakNow(text) } }
+
+                  @JavascriptInterface
+                  fun beepAlarm() {
+                      try { ToneGenerator(AudioManager.STREAM_MUSIC, 100).startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 300) } catch (e: Exception) {}
                   }
 
                   @JavascriptInterface
-                  fun pickImage() {
-                      runOnUiThread { openNativeGallery() }
-                  }
+                  fun pickImage() { runOnUiThread { openNativeGallery() } }
 
                   @JavascriptInterface
-                  fun loadAllApps() {
-                      fetchAllInstalledApps()
-                  }
+                  fun showAllAppsDialog() { runOnUiThread { showNativeAppDrawer() } }
 
                   @JavascriptInterface
-                  fun pollObdNow() {
-                      bgExecutor.execute { pollNissanLeafObdOnce() }
-                  }
+                  fun pollObdNow() { bgExecutor.execute { pollNissanLeafObdOnce() } }
 
                   @JavascriptInterface
-                  fun openApp(packageName: String) {
-                      val intent = ctx.packageManager.getLaunchIntentForPackage(packageName)
-                      if (intent != null) {
-                          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                          ctx.startActivity(intent)
-                          return
-                      }
-                      when {
-                          packageName.contains("WIFI_SETTINGS") -> {
-                              ctx.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                          }
-                          packageName.contains("bluetooth") -> {
-                              ctx.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                          }
-                          else -> {
-                              ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                          }
-                      }
-                  }
+                  fun openApp(packageName: String) { runOnUiThread { launchPkg(packageName) } }
               }
           }
           EOF
