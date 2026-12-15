@@ -16,10 +16,14 @@ jobs:
           mkdir -p app/src/main/java/com/sonal/leafaze0launcher
           mkdir -p app/src/main/assets
 
-          # Find index.html and leaf_car.png anywhere in repo and copy to assets
           find . -name "index.html" -exec cp -n {} app/src/main/assets/index.html \; 2>/dev/null || true
           find . -name "leaf_car.png" -exec cp -n {} app/src/main/assets/leaf_car.png \; 2>/dev/null || true
           find . -type f \( -name "*.gradle" -o -name "*.xml" -o -name "*.kt" -o -name "*.html" \) -exec sed -i '1s/^\xEF\xBB\xBF//' {} +
+
+          cat << 'EOF' > gradle.properties
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          EOF
 
           cat << 'EOF' > settings.gradle
           pluginManagement {
