@@ -15,6 +15,9 @@ jobs:
         run: |
           rm -rf app
           mkdir -p app/src/main/java/com/sonal/leafaze0launcher
+          mkdir -p app/src/main/assets
+
+          find . -maxdepth 3 \( -name "leaf_car.png.jpg" -o -name "leaf_car.png" \) -exec cp {} app/src/main/assets/leaf_car.png \; 2>/dev/null || true
 
           cat << 'EOF' > gradle.properties
           android.useAndroidX=true
@@ -59,8 +62,8 @@ jobs:
                   applicationId "com.sonal.leafaze0launcher"
                   minSdk 21
                   targetSdk 28
-                  versionCode 9
-                  versionName "9.0-K2401"
+                  versionCode 10
+                  versionName "10.0-K2401"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -566,6 +569,25 @@ jobs:
                   mainHandler.post(r)
               }
 
+              private fun removeWhiteBg(src: Bitmap): Bitmap {
+                  val w = src.width
+                  val h = src.height
+                  val out = src.copy(Bitmap.Config.ARGB_8888, true)
+                  val pixels = IntArray(w * h)
+                  out.getPixels(pixels, 0, w, 0, 0, w, h)
+                  for (i in pixels.indices) {
+                      val c = pixels[i]
+                      val r = (c shr 16) and 0xFF
+                      val g = (c shr 8) and 0xFF
+                      val b = c and 0xFF
+                      if (r > 235 && g > 235 && b > 235) {
+                          pixels[i] = Color.TRANSPARENT
+                      }
+                  }
+                  out.setPixels(pixels, 0, w, 0, 0, w, h)
+                  return out
+              }
+
               private fun loadSavedCarBitmap() {
                   try {
                       val file = File(filesDir, "sonal_leaf_custom.png")
@@ -576,6 +598,16 @@ jobs:
                               return
                           }
                       }
+                      val assetStream = assets.open("leaf_car.png")
+                      val assetBmp = BitmapFactory.decodeStream(assetStream)
+                      assetStream.close()
+                      if (assetBmp != null) {
+                          ivCarPhoto?.setImageBitmap(removeWhiteBg(assetBmp))
+                          return
+                      }
+                  } catch (e: Throwable) {}
+
+                  try {
                       val bmp = Bitmap.createBitmap(460, 140, Bitmap.Config.ARGB_8888)
                       val c = Canvas(bmp)
                       val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -690,10 +722,11 @@ jobs:
                               val maxW = 720
                               val scale = if (orig.width > maxW) maxW.toFloat() / orig.width else 1f
                               val scaled = Bitmap.createScaledBitmap(orig, (orig.width * scale).toInt(), (orig.height * scale).toInt(), true)
+                              val clean = removeWhiteBg(scaled)
                               val outFile = File(filesDir, "sonal_leaf_custom.png")
-                              FileOutputStream(outFile).use { scaled.compress(Bitmap.CompressFormat.PNG, 95, it) }
+                              FileOutputStream(outFile).use { clean.compress(Bitmap.CompressFormat.PNG, 95, it) }
                               runOnUiThread {
-                                  ivCarPhoto?.setImageBitmap(scaled)
+                                  ivCarPhoto?.setImageBitmap(clean)
                                   Toast.makeText(this, "Nissan Leaf Photo Saved!", Toast.LENGTH_SHORT).show()
                               }
                           } catch (e: Throwable) {}
