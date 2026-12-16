@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Clean & Generate Complete K2401 Car Launcher v15 (Precision GPS + Leaf OBD2)
+      - name: Clean & Generate Complete K2401 Car Launcher v16 (Original BT/Radio + Precision GPS + Leaf OBD2)
         run: |
           rm -rf app
           mkdir -p app/src/main/java/com/sonal/leafaze0launcher
@@ -65,8 +65,8 @@ jobs:
                   applicationId "com.sonal.leafaze0launcher"
                   minSdk 21
                   targetSdk 28
-                  versionCode 15
-                  versionName "15.0-K2401-GPS-OBD"
+                  versionCode 16
+                  versionName "16.0-K2401-OrigBT-GPS-OBD"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -93,6 +93,7 @@ jobs:
               <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
               <uses-permission android:name="android.permission.BLUETOOTH" />
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
               <application
                   android:allowBackup="false"
                   android:usesCleartextTraffic="true"
@@ -121,6 +122,7 @@ jobs:
           import android.Manifest
           import android.app.Activity
           import android.app.AlertDialog
+          import android.content.ComponentName
           import android.content.Context
           import android.content.Intent
           import android.content.pm.PackageManager
@@ -206,7 +208,7 @@ jobs:
                   "● Galle Rd Type-2 AC / Wadduwa Town (1.4 km) • Tap to Route"
               )
 
-              data class AppEntry(val label: String, val pkg: String, val icon: Drawable)
+              data class AppEntry(val label: String, val pkg: String, val icon: Drawable, val activityName: String? = null)
               data class LeafTelemetry(val soc: Float, val isCharging: Boolean, val soh: Float, val kwhRem: Float)
 
               private fun cardBg(fillHex: String, strokeHex: String, radiusDp: Float = 12f): GradientDrawable {
@@ -476,7 +478,7 @@ jobs:
                       layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
                   }
                   row2.addView(makeAppTile("Navigation", "Google Maps GPS", "#10B981", "MAPS", true))
-                  row2.addView(makeAppTile("Bluetooth", "Car BT Phone & Music (Hold to Pick)", "#3B82F6", "BLUETOOTH", false))
+                  row2.addView(makeAppTile("Bluetooth", "Original BT Phone & Music (Hold to Pick)", "#3B82F6", "BLUETOOTH", false))
 
                   rightPanel.addView(row1)
                   rightPanel.addView(row2)
@@ -625,7 +627,7 @@ jobs:
                           launchSmartApp(slotKey, title)
                       }
                       setOnLongClickListener {
-                          Toast.makeText(this@MainActivity, "Select custom app for $title", Toast.LENGTH_SHORT).show()
+                          Toast.makeText(this@MainActivity, "Select original app for $title", Toast.LENGTH_SHORT).show()
                           showNativeAppDrawer(slotKey)
                           true
                       }
@@ -640,24 +642,40 @@ jobs:
                   val mainIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
                   for (ri in pm.queryIntentActivities(mainIntent, 0)) {
                       val pkg = ri.activityInfo?.packageName ?: continue
-                      if (pkg == packageName || seen.contains(pkg)) continue
-                      seen.add(pkg)
-                      apps.add(AppEntry(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm)))
+                      val act = ri.activityInfo?.name ?: ""
+                      val key = "$pkg/$act"
+                      if (pkg == packageName || seen.contains(key)) continue
+                      seen.add(key)
+                      apps.add(AppEntry(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm), act))
                   }
                   for (appInfo in pm.getInstalledApplications(0)) {
                       val pkg = appInfo.packageName ?: continue
-                      if (pkg == packageName || seen.contains(pkg)) continue
+                      if (pkg == packageName || apps.any { it.pkg == pkg }) continue
                       if (pm.getLaunchIntentForPackage(pkg) == null) continue
-                      seen.add(pkg)
                       apps.add(AppEntry(pm.getApplicationLabel(appInfo).toString(), pkg, pm.getApplicationIcon(appInfo)))
                   }
                   apps.sortBy { it.label.lowercase(Locale.US) }
                   return apps
               }
 
+              private fun launchComponent(pkg: String, cls: String): Boolean {
+                  return try {
+                      val intent = Intent(Intent.ACTION_MAIN).apply {
+                          component = ComponentName(pkg, cls)
+                          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                      }
+                      startActivity(intent)
+                      true
+                  } catch (e: Throwable) {
+                      false
+                  }
+              }
+
               private fun launchSmartApp(slotKey: String, title: String) {
                   val prefs = getSharedPreferences("sonal_leaf_prefs", Context.MODE_PRIVATE)
+                  val savedAct = prefs.getString("slot_act_$slotKey", null)
                   val savedPkg = prefs.getString("slot_$slotKey", null)
+                  if (!savedPkg.isNullOrEmpty() && !savedAct.isNullOrEmpty() && launchComponent(savedPkg, savedAct)) return
                   if (!savedPkg.isNullOrEmpty() && launchPkg(savedPkg)) return
 
                   val apps = getAllInstalledLaunchableApps()
@@ -670,36 +688,79 @@ jobs:
                           if (match != null && launchPkg(match.pkg)) return
                       }
                       "FMRADIO" -> {
+                          val directComponents = listOf(
+                              Pair("com.ts.MainUI", "com.ts.main.radio.RadioMainActivity"),
+                              Pair("com.syu.radio", "com.syu.radio.RadioAct"),
+                              Pair("com.tw.radio", "com.tw.radio.RadioActivity"),
+                              Pair("com.qf.radio", "com.qf.radio.MainActivity"),
+                              Pair("com.xyauto.radio", "com.xyauto.radio.MainActivity")
+                          )
+                          for ((p, c) in directComponents) if (launchComponent(p, c)) return
+
                           val candidates = listOf(
-                              "com.ts.MainUI", "com.qf.radio", "com.syu.radio", "com.tw.radio",
-                              "com.xyauto.radio", "com.goodocom.gocsdk", "com.android.fmradio",
-                              "com.mediatek.fmradio", "com.caf.fmradio"
+                              "com.qf.radio", "com.syu.radio", "com.tw.radio", "com.xyauto.radio",
+                              "com.jancar.radio", "com.car.radio", "com.android.fmradio",
+                              "com.mediatek.fmradio", "com.caf.fmradio", "com.ts.MainUI"
                           )
                           for (c in candidates) if (launchPkg(c)) return
+
                           val match = apps.firstOrNull {
                               val l = it.label.lowercase(Locale.US)
                               val p = it.pkg.lowercase(Locale.US)
-                              (l.contains("radio") || l.contains("fm") || p.contains("radio") || p.contains("fmradio")) &&
-                                  !p.contains("settings")
+                              (l == "radio" || l == "fm" || l.contains("fm radio") || l.contains("radio") ||
+                                  p.contains("radio") || p.contains("fmradio")) && !p.contains("settings")
                           }
-                          if (match != null && launchPkg(match.pkg)) return
+                          if (match != null) {
+                              if (!match.activityName.isNullOrEmpty() && launchComponent(match.pkg, match.activityName)) return
+                              if (launchPkg(match.pkg)) return
+                          }
                           showNativeAppDrawer("FMRADIO")
                           return
                       }
                       "BLUETOOTH" -> {
-                          val candidates = listOf(
+                          /* K2401 / Topway / FYT / XYAuto / GOCSDK Original Bluetooth Phone & Music Activities */
+                          val directBtComponents = listOf(
+                              Pair("com.ts.MainUI", "com.ts.bt.BtConnectActivity"),
+                              Pair("com.ts.MainUI", "com.ts.bt.BtDialActivity"),
+                              Pair("com.ts.MainUI", "com.ts.main.bt.BtMainActivity"),
+                              Pair("com.syu.bt", "com.syu.bt.act.ActBt"),
+                              Pair("com.syu.bt", "com.syu.bt.MainActivity"),
+                              Pair("com.qf.bt", "com.qf.bt.MainActivity"),
+                              Pair("com.tw.bt", "com.tw.bt.BTActivity"),
+                              Pair("com.xyauto.bt", "com.xyauto.bt.MainActivity"),
+                              Pair("com.goodocom.gocsdk", "com.goodocom.gocsdk.activity.MainActivity"),
+                              Pair("com.ivicar.bt", "com.ivicar.bt.MainActivity"),
+                              Pair("com.jancar.bt", "com.jancar.bt.MainActivity"),
+                              Pair("com.car.bt", "com.car.bt.MainActivity")
+                          )
+                          for ((p, c) in directBtComponents) if (launchComponent(p, c)) return
+
+                          val btPackages = listOf(
                               "com.ts.bt", "com.qf.bt", "com.syu.bt", "com.tw.bt",
                               "com.xyauto.bt", "com.goodocom.gocsdk", "com.ivicar.bt",
-                              "com.autochips.bluetooth", "com.android.bluetooth"
+                              "com.jancar.bt", "com.car.bt", "com.autochips.bluetooth",
+                              "com.hsae.bt", "com.forfan.bt", "com.android.bluetooth"
                           )
-                          for (c in candidates) if (launchPkg(c)) return
+                          for (c in btPackages) if (launchPkg(c)) return
+
+                          /* Search all launcher icons on the head unit for original BT app */
                           val match = apps.firstOrNull {
                               val l = it.label.lowercase(Locale.US)
                               val p = it.pkg.lowercase(Locale.US)
-                              (l == "bt" || l.contains("bluetooth") || l.contains("bt phone") || l.contains("bt music") ||
-                                  p.contains(".bt") || p.contains("bluetooth")) && !p.contains("settings")
+                              val a = (it.activityName ?: "").lowercase(Locale.US)
+                              (l == "bt" || l == "bluetooth" || l == "phone" || l.contains("bt phone") ||
+                                  l.contains("bt music") || l.contains("bluetooth") ||
+                                  p.endsWith(".bt") || p.contains(".bt.") || p.contains("bluetooth") ||
+                                  p.contains("gocsdk") || a.contains(".bt.")) &&
+                                  !p.contains("settings") && !p.contains("share")
                           }
-                          if (match != null && launchPkg(match.pkg)) return
+                          if (match != null) {
+                              if (!match.activityName.isNullOrEmpty() && launchComponent(match.pkg, match.activityName)) return
+                              if (launchPkg(match.pkg)) return
+                          }
+
+                          /* Prompt user once to pick their player's original BT app from All Apps */
+                          Toast.makeText(this, "Select your Player's Original Bluetooth App", Toast.LENGTH_LONG).show()
                           showNativeAppDrawer("BLUETOOTH")
                           return
                       }
@@ -817,7 +878,7 @@ jobs:
                           setPadding(20, 20, 20, 20)
                           setBackgroundColor(Color.parseColor("#0F172A"))
                       }
-                      val titleText = if (assignToSlot != null) "Select App for $assignToSlot" else "All Player Apps (${apps.size})"
+                      val titleText = if (assignToSlot != null) "Select Original App for $assignToSlot" else "All Player Apps (${apps.size})"
                       val dialog = AlertDialog.Builder(this)
                           .setTitle(titleText)
                           .setView(grid)
@@ -856,9 +917,11 @@ jobs:
                                       getSharedPreferences("sonal_leaf_prefs", Context.MODE_PRIVATE)
                                           .edit()
                                           .putString("slot_$assignToSlot", item.pkg)
+                                          .putString("slot_act_$assignToSlot", item.activityName ?: "")
                                           .apply()
-                                      Toast.makeText(this@MainActivity, "Assigned ${item.label}!", Toast.LENGTH_SHORT).show()
+                                      Toast.makeText(this@MainActivity, "Saved ${item.label}!", Toast.LENGTH_SHORT).show()
                                   }
+                                  if (!item.activityName.isNullOrEmpty() && launchComponent(item.pkg, item.activityName)) return@setOnClickListener
                                   launchPkg(item.pkg)
                               }
                               return box
@@ -1124,7 +1187,6 @@ jobs:
                   return LeafTelemetry(soc.coerceIn(1f, 100f), isCharging, soh, kwhRem)
               }
 
-              /* PRECISION MULTI-PROVIDER + NMEA GPS SPEED TRACKER */
               private fun startGpsSpeedTracker(askPermission: Boolean) {
                   locationManager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
                   val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
