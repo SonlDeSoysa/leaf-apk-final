@@ -2,7 +2,9 @@ name: Build Sonal Leaf APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 jobs:
@@ -10,8 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Clean & Generate Complete K2401 Car Launcher v18
+      - name: Clean & Generate Complete K2401 Car Launcher v20
         run: |
           rm -rf app
           mkdir -p app/src/main/java/com/sonal/leafaze0launcher
@@ -65,8 +66,8 @@ jobs:
                   applicationId "com.sonal.leafaze0launcher"
                   minSdk 21
                   targetSdk 28
-                  versionCode 18
-                  versionName "18.0-K2401-Final"
+                  versionCode 20
+                  versionName "20.0-K2401-Pro"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -135,11 +136,14 @@ jobs:
           import android.location.Location
           import android.location.LocationListener
           import android.location.LocationManager
+          import android.media.AudioAttributes
           import android.media.AudioManager
+          import android.media.MediaPlayer
           import android.media.RingtoneManager
           import android.net.ConnectivityManager
           import android.net.Network
           import android.net.NetworkCapabilities
+          import android.net.wifi.WifiManager
           import android.os.Build
           import android.os.Bundle
           import android.os.Handler
@@ -161,8 +165,11 @@ jobs:
           import java.io.FileOutputStream
           import java.io.InputStream
           import java.io.OutputStream
+          import java.net.HttpURLConnection
           import java.net.InetSocketAddress
           import java.net.Socket
+          import java.net.URL
+          import java.net.URLEncoder
           import java.text.SimpleDateFormat
           import java.util.Date
           import java.util.Locale
@@ -185,7 +192,7 @@ jobs:
 
               private var tts: TextToSpeech? = null
               private var ttsReady = false
-              private var pendingSpeech: String? = null
+              private var mediaPlayer: MediaPlayer? = null
               private var locationManager: LocationManager? = null
               private var lastGpsLocation: Location? = null
               private var lastOverspeedBeepTime = 0L
@@ -234,7 +241,7 @@ jobs:
                   }
 
                   tvClock = TextView(this).apply {
-                      text = "07:20"
+                      text = "07:40"
                       setTextColor(Color.WHITE)
                       textSize = 22f
                       typeface = Typeface.DEFAULT_BOLD
@@ -254,7 +261,7 @@ jobs:
                       background = cardBg("#0C2D48", "#0284C7", 8f)
                       setPadding(14, 6, 14, 6)
                       setOnClickListener {
-                          playStartupChimeAndVoice("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
+                          playWelcomeVoiceUniversal("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
                       }
                   }
 
@@ -269,7 +276,7 @@ jobs:
                       lp.leftMargin = 10
                       layoutParams = lp
                       setOnClickListener {
-                          Toast.makeText(this@MainActivity, "Syncing Nissan Leaf Wi-Fi OBD2...", Toast.LENGTH_SHORT).show()
+                          Toast.makeText(this@MainActivity, "Syncing 192.168.0.10:35000...", Toast.LENGTH_SHORT).show()
                           thread(start = true) { pollNissanLeafObdOnce(true) }
                       }
                   }
@@ -516,10 +523,10 @@ jobs:
                   initSafeTts()
 
                   mainHandler.postDelayed({
-                      playStartupChimeAndVoice("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
+                      playWelcomeVoiceUniversal("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
                       startGpsSpeedTracker(true)
                       startWifiObd2Poller()
-                  }, 1200)
+                  }, 1000)
               }
 
               override fun onResume() {
@@ -535,38 +542,74 @@ jobs:
                                   tts?.language = Locale.US
                                   tts?.setSpeechRate(0.95f)
                                   ttsReady = true
-                                  val msg = pendingSpeech
-                                  if (msg != null) {
-                                      pendingSpeech = null
-                                      tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "LEAF_WELCOME")
-                                  }
                               } catch (e: Throwable) {}
                           }
                       }
                   } catch (e: Throwable) {}
               }
 
-              private fun playStartupChimeAndVoice(text: String) {
+              private fun playWelcomeVoiceUniversal(text: String) {
                   Toast.makeText(this, "🔔 $text", Toast.LENGTH_LONG).show()
-                  try {
-                      val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                      val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                      if (am.getStreamVolume(AudioManager.STREAM_MUSIC) < (maxVol * 0.7).toInt()) {
-                          am.setStreamVolume(AudioManager.STREAM_MUSIC, (maxVol * 0.85).toInt(), 0)
-                      }
-                      val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                      RingtoneManager.getRingtone(applicationContext, uri)?.play()
-                  } catch (e: Throwable) {}
-
-                  mainHandler.postDelayed({
+                  thread(start = true) {
                       try {
-                          if (ttsReady && tts != null) {
-                              tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "LEAF_WELCOME")
-                          } else {
-                              pendingSpeech = text
+                          val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                          val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                          if (am.getStreamVolume(AudioManager.STREAM_MUSIC) < (maxVol * 0.75).toInt()) {
+                              am.setStreamVolume(AudioManager.STREAM_MUSIC, (maxVol * 0.85).toInt(), 0)
                           }
                       } catch (e: Throwable) {}
-                  }, 700)
+
+                      val voiceFile = File(filesDir, "sonal_welcome_voice.mp3")
+                      if (!voiceFile.exists() || voiceFile.length() < 500) {
+                          try {
+                              val encoded = URLEncoder.encode(text, "UTF-8")
+                              val url = URL("https://translate.google.com/translate_tts?ie=UTF-8&q=$encoded&tl=en&client=tw-ob")
+                              val conn = url.openConnection() as HttpURLConnection
+                              conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+                              conn.connectTimeout = 3000
+                              conn.readTimeout = 3000
+                              if (conn.responseCode == 200) {
+                                  conn.inputStream.use { inp ->
+                                      FileOutputStream(voiceFile).use { out ->
+                                          inp.copyTo(out)
+                                      }
+                                  }
+                              }
+                          } catch (e: Throwable) {}
+                      }
+
+                      if (voiceFile.exists() && voiceFile.length() > 500) {
+                          runOnUiThread {
+                              try {
+                                  mediaPlayer?.release()
+                                  mediaPlayer = MediaPlayer().apply {
+                                      setAudioAttributes(
+                                          AudioAttributes.Builder()
+                                              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                              .setUsage(AudioAttributes.USAGE_MEDIA)
+                                              .build()
+                                      )
+                                      setDataSource(voiceFile.absolutePath)
+                                      prepare()
+                                      start()
+                                  }
+                              } catch (e: Throwable) {}
+                          }
+                          return@thread
+                      }
+
+                      runOnUiThread {
+                          try {
+                              val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                              RingtoneManager.getRingtone(applicationContext, uri)?.play()
+                          } catch (e: Throwable) {}
+                          if (ttsReady && tts != null) {
+                              try {
+                                  tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "LEAF_WELCOME")
+                              } catch (e: Throwable) {}
+                          }
+                      }
+                  }
               }
 
               private fun makeAppTile(title: String, sub: String, accentHex: String, slotKey: String, rightMargin: Boolean): LinearLayout {
@@ -875,6 +918,18 @@ jobs:
                   }
               }
 
+              private fun detectWifiGatewayIp(): String? {
+                  return try {
+                      val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                      val gw = wm.dhcpInfo?.gateway ?: 0
+                      if (gw != 0) {
+                          "${gw and 0xFF}.${gw shr 8 and 0xFF}.${gw shr 16 and 0xFF}.${gw shr 24 and 0xFF}"
+                      } else null
+                  } catch (e: Throwable) {
+                      null
+                  }
+              }
+
               private fun createWifiBoundSocket(): Socket {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                       try {
@@ -894,20 +949,30 @@ jobs:
                   thread(start = true) {
                       while (isRunning) {
                           pollNissanLeafObdOnce(false)
-                          try { Thread.sleep(5000) } catch (e: InterruptedException) { break }
+                          try { Thread.sleep(4500) } catch (e: InterruptedException) { break }
                       }
                   }
               }
 
               private fun pollNissanLeafObdOnce(manualTrigger: Boolean) {
-                  val endpoints = listOf(Pair(activeObdHost, activeObdPort), Pair("192.168.0.10", 35000)).distinct()
+                  val gw = detectWifiGatewayIp()
+                  val candidateHosts = mutableListOf("192.168.0.10", activeObdHost, "192.168.4.1", "192.168.1.10")
+                  if (!gw.isNullOrEmpty() && gw != "0.0.0.0") candidateHosts.add(0, gw)
+
+                  val endpoints = mutableListOf<Pair<String, Int>>()
+                  for (h in candidateHosts.distinct()) {
+                      endpoints.add(Pair(h, 35000))
+                      endpoints.add(Pair(h, 23))
+                  }
+
                   var connected = false
+                  var replySample = ""
 
                   for ((host, port) in endpoints) {
                       var socket: Socket? = null
                       try {
                           socket = createWifiBoundSocket()
-                          socket.connect(InetSocketAddress(host, port), 1200)
+                          socket.connect(InetSocketAddress(host, port), 1000)
                           socket.soTimeout = 1500
                           activeObdHost = host
                           activeObdPort = port
@@ -927,8 +992,26 @@ jobs:
                           sendObdCmd(out, inp, "ATFCSD300000", 150)
                           sendObdCmd(out, inp, "ATFCSM1", 150)
 
-                          val resp = sendObdCmd(out, inp, "2101", 900)
-                          val parsed = parseLeaf2101Accurate(resp)
+                          val resp = sendObdCmd(out, inp, "2101", 950)
+                          replySample = resp.replace("\r", " ").replace("\n", " ").trim().take(40)
+                          var parsed = parseLeaf2101Accurate(resp)
+
+                          if (parsed == null) {
+                              sendObdCmd(out, inp, "ATH1", 150)
+                              sendObdCmd(out, inp, "ATCAF0", 150)
+                              sendObdCmd(out, inp, "ATCRA55B", 150)
+                              val can55b = sendObdCmd(out, inp, "ATMA", 450)
+                              sendObdCmd(out, inp, "\r", 150)
+
+                              sendObdCmd(out, inp, "ATCRA5BC", 150)
+                              val can5bc = sendObdCmd(out, inp, "ATMA", 450)
+                              sendObdCmd(out, inp, "\r", 150)
+
+                              parsed = parseLeafPassiveCan(can55b, can5bc)
+                              if (replySample.isEmpty()) {
+                                  replySample = (can55b + " " + can5bc).replace("\r", " ").replace("\n", " ").trim().take(40)
+                              }
+                          }
 
                           runOnUiThread {
                               if (parsed != null) {
@@ -937,9 +1020,15 @@ jobs:
                                   updateSocUi(socInt, parsed.soh, parsed.kwhRem)
                                   tvObdBadge?.text = if (parsed.isCharging) "⚡ CHARGING $socInt%" else "OBD2 LIVE • $socInt%"
                                   tvObdBadge?.setTextColor(Color.parseColor("#10B981"))
+                                  if (manualTrigger) {
+                                      Toast.makeText(this, "Synced ($host:$port)! SOC: $socInt%", Toast.LENGTH_LONG).show()
+                                  }
                               } else {
-                                  tvObdBadge?.text = "OBD2 • READY"
+                                  tvObdBadge?.text = "OBD2 • $host"
                                   tvObdBadge?.setTextColor(Color.parseColor("#F59E0B"))
+                                  if (manualTrigger) {
+                                      Toast.makeText(this, "Connected to $host:$port, Reply: $replySample", Toast.LENGTH_LONG).show()
+                                  }
                               }
                           }
                           break
@@ -953,14 +1042,18 @@ jobs:
                       runOnUiThread {
                           tvObdBadge?.text = "OBD2 OFFLINE"
                           tvObdBadge?.setTextColor(Color.parseColor("#EF4444"))
-                          Toast.makeText(this, "Wi-Fi OBD2 (192.168.0.10:35000) not connected", Toast.LENGTH_SHORT).show()
+                          Toast.makeText(this, "No Wi-Fi OBD2 found (Gateway: ${gw ?: "none"}). Connect Car Wi-Fi!", Toast.LENGTH_LONG).show()
                       }
                   }
               }
 
               private fun sendObdCmd(out: OutputStream, inp: InputStream, cmd: String, maxWaitMs: Long): String {
                   while (inp.available() > 0) inp.read()
-                  out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
+                  if (cmd == "\r") {
+                      out.write("\r".toByteArray(Charsets.US_ASCII))
+                  } else {
+                      out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
+                  }
                   out.flush()
                   val sb = StringBuilder()
                   val buf = ByteArray(256)
@@ -970,13 +1063,46 @@ jobs:
                           val len = inp.read(buf)
                           if (len > 0) {
                               sb.append(String(buf, 0, len, Charsets.US_ASCII))
-                              if (sb.contains(">")) break
+                              if (sb.contains(">") && cmd != "ATMA") break
                           }
                       } else {
-                          Thread.sleep(25)
+                          Thread.sleep(20)
                       }
                   }
                   return sb.toString()
+              }
+
+              private fun parseLeafPassiveCan(raw55b: String, raw5bc: String): LeafTelemetry? {
+                  var soc = -1f
+                  for (line in raw55b.split("\r", "\n")) {
+                      val clean = line.trim().replace(" ", "").uppercase(Locale.US)
+                      if (clean.startsWith("55B") && clean.length >= 7) {
+                          val d0 = clean.substring(3, 5).toIntOrNull(16) ?: continue
+                          val d1 = clean.substring(5, 7).toIntOrNull(16) ?: continue
+                          val rawSoc = (d0 shl 2) or (d1 shr 6)
+                          val pct = rawSoc / 10.0f
+                          if (pct in 1.0f..100.5f) {
+                              soc = pct
+                              break
+                          }
+                      }
+                  }
+                  if (soc <= 0f) return null
+
+                  var kwhRem = -1f
+                  for (line in raw5bc.split("\r", "\n")) {
+                      val clean = line.trim().replace(" ", "").uppercase(Locale.US)
+                      if (clean.startsWith("5BC") && clean.length >= 7) {
+                          val d0 = clean.substring(3, 5).toIntOrNull(16) ?: continue
+                          val d1 = clean.substring(5, 7).toIntOrNull(16) ?: continue
+                          val gids = (d0 shl 2) or (d1 shr 6)
+                          if (gids in 1..600) {
+                              kwhRem = gids * 0.08f
+                              break
+                          }
+                      }
+                  }
+                  return LeafTelemetry(soc.coerceIn(1f, 100f), false, -1f, kwhRem)
               }
 
               private fun parseLeaf2101Accurate(raw: String): LeafTelemetry? {
@@ -1079,6 +1205,7 @@ jobs:
               override fun onDestroy() {
                   isRunning = false
                   try { locationManager?.removeUpdates(this) } catch (e: Throwable) {}
+                  try { mediaPlayer?.release() } catch (e: Throwable) {}
                   try { tts?.stop(); tts?.shutdown() } catch (e: Throwable) {}
                   super.onDestroy()
               }
