@@ -1,938 +1,920 @@
-name: Build Sonal Leaf APK
+  - name: Clean & Generate Zero-Freeze K2401 Car App
+    run: |
+      rm -rf app
+      mkdir -p app/src/main/java/com/sonal/leafaze0launcher
+      mkdir -p app/src/main/assets
 
-on:
-  push:
-    branches: [ main, master ]
-  workflow_dispatch:
+      LEAF_SRC=$(find . -maxdepth 3 \( -name "leaf_car.png.jpg" -o -name "leaf_car.png" -o -name "leaf_car.jpg" \) | head -n 1)
+      if [ -n "$LEAF_SRC" ]; then
+        cp "$LEAF_SRC" app/src/main/assets/leaf_car.jpg
+      fi
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      cat << 'EOF' > gradle.properties
+      android.useAndroidX=true
+      org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+      EOF
 
-      - name: Clean & Generate Crash-Proof K2401 Car App
-        run: |
-          rm -rf app
-          mkdir -p app/src/main/java/com/sonal/leafaze0launcher
-          mkdir -p app/src/main/assets
+      cat << 'EOF' > settings.gradle
+      pluginManagement {
+          repositories {
+              google()
+              mavenCentral()
+              gradlePluginPortal()
+          }
+      }
+      dependencyResolutionManagement {
+          repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+          repositories {
+              google()
+              mavenCentral()
+          }
+      }
+      rootProject.name = "SonalLeafLauncher"
+      include ':app'
+      EOF
 
-          find . -maxdepth 3 \( -name "leaf_car.png.jpg" -o -name "leaf_car.png" \) -exec cp {} app/src/main/assets/leaf_car.png \; 2>/dev/null || true
+      cat << 'EOF' > build.gradle
+      plugins {
+          id 'com.android.application' version '8.2.2' apply false
+          id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
+      }
+      EOF
 
-          cat << 'EOF' > gradle.properties
-          android.useAndroidX=true
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          EOF
+      cat << 'EOF' > app/build.gradle
+      plugins {
+          id 'com.android.application'
+          id 'org.jetbrains.kotlin.android'
+      }
+      android {
+          namespace 'com.sonal.leafaze0launcher'
+          compileSdk 33
+          defaultConfig {
+              applicationId "com.sonal.leafaze0launcher"
+              minSdk 21
+              targetSdk 28
+              versionCode 11
+              versionName "11.0-K2401-Smooth"
+          }
+          buildTypes {
+              release { minifyEnabled false }
+          }
+          compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+          }
+          kotlinOptions { jvmTarget = '17' }
+      }
+      EOF
 
-          cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
+      cat << 'EOF' > app/src/main/AndroidManifest.xml
+      <?xml version="1.0" encoding="utf-8"?>
+      <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <uses-permission android:name="android.permission.INTERNET" />
+          <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+          <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+          <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+          <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+          <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+          <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+          <uses-permission android:name="android.permission.BLUETOOTH" />
+          <application
+              android:allowBackup="false"
+              android:usesCleartextTraffic="true"
+              android:label="Sonal Leaf Launcher"
+              android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+              <activity
+                  android:name=".MainActivity"
+                  android:exported="true"
+                  android:screenOrientation="landscape">
+                  <intent-filter>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent-filter>
+              </activity>
+          </application>
+      </manifest>
+      EOF
+
+      cat << 'EOF' > app/src/main/java/com/sonal/leafaze0launcher/MainActivity.kt
+      package com.sonal.leafaze0launcher
+
+      import android.Manifest
+      import android.app.Activity
+      import android.app.AlertDialog
+      import android.content.Context
+      import android.content.Intent
+      import android.content.pm.PackageManager
+      import android.graphics.Bitmap
+      import android.graphics.BitmapFactory
+      import android.graphics.Canvas
+      import android.graphics.Color
+      import android.graphics.Paint
+      import android.graphics.Typeface
+      import android.graphics.drawable.Drawable
+      import android.graphics.drawable.GradientDrawable
+      import android.location.Location
+      import android.location.LocationListener
+      import android.location.LocationManager
+      import android.media.RingtoneManager
+      import android.net.Uri
+      import android.os.Bundle
+      import android.os.Handler
+      import android.os.Looper
+      import android.provider.Settings
+      import android.view.Gravity
+      import android.view.View
+      import android.view.ViewGroup
+      import android.widget.BaseAdapter
+      import android.widget.Button
+      import android.widget.GridView
+      import android.widget.ImageView
+      import android.widget.LinearLayout
+      import android.widget.SeekBar
+      import android.widget.TextView
+      import android.widget.Toast
+      import java.io.File
+      import java.io.FileOutputStream
+      import java.io.InputStream
+      import java.io.OutputStream
+      import java.net.InetSocketAddress
+      import java.net.Socket
+      import java.text.SimpleDateFormat
+      import java.util.Date
+      import java.util.Locale
+      import java.util.concurrent.Executors
+      import kotlin.math.roundToInt
+
+      class MainActivity : Activity(), LocationListener {
+          private var tvClock: TextView? = null
+          private var tvDate: TextView? = null
+          private var tvObdBadge: TextView? = null
+          private var tvGpsStatus: TextView? = null
+          private var tvSoc: TextView? = null
+          private var tvSpeed: TextView? = null
+          private var tvLimit: TextView? = null
+          private var tvRange: TextView? = null
+          private var tvFooterInfo: TextView? = null
+          private var tvCharger: TextView? = null
+          private var ivCarPhoto: ImageView? = null
+          private var seekSoc: SeekBar? = null
+
+          private var locationManager: LocationManager? = null
+          private var lastGpsLocation: Location? = null
+          private val bgExecutor = Executors.newCachedThreadPool()
+          private val mainHandler = Handler(Looper.getMainLooper())
+          @Volatile private var isRunning = true
+          private var roadLimit = 60
+          private var chargerIdx = 0
+          private val chargers = listOf(
+              "● ChargeNET / Panadura CHAdeMO (4.2 km) • Tap to Route",
+              "● eMotion Fast DC / Kalutara North (8.5 km) • Tap to Route",
+              "● Galle Rd Type-2 AC / Wadduwa Town (1.4 km) • Tap to Route"
+          )
+
+          data class AppEntry(val label: String, val pkg: String, val icon: Drawable)
+
+          private fun cardBg(fillHex: String, strokeHex: String, radiusDp: Float = 12f): GradientDrawable {
+              return GradientDrawable().apply {
+                  setColor(Color.parseColor(fillHex))
+                  setStroke(2, Color.parseColor(strokeHex))
+                  cornerRadius = radiusDp * resources.displayMetrics.density
               }
           }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "SonalLeafLauncher"
-          include ':app'
-          EOF
 
-          cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.2.2' apply false
-              id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
-          }
-          EOF
+          override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
 
-          cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-              id 'org.jetbrains.kotlin.android'
-          }
-          android {
-              namespace 'com.sonal.leafaze0launcher'
-              compileSdk 33
-              defaultConfig {
-                  applicationId "com.sonal.leafaze0launcher"
-                  minSdk 21
-                  targetSdk 28
-                  versionCode 10
-                  versionName "10.0-K2401"
-              }
-              buildTypes {
-                  release { minifyEnabled false }
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-              kotlinOptions { jvmTarget = '17' }
-          }
-          EOF
-
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-              <uses-permission android:name="android.permission.BLUETOOTH" />
-              <application
-                  android:allowBackup="false"
-                  android:usesCleartextTraffic="true"
-                  android:label="Sonal Leaf Launcher"
-                  android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:screenOrientation="landscape">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
-          cat << 'EOF' > app/src/main/java/com/sonal/leafaze0launcher/MainActivity.kt
-          package com.sonal.leafaze0launcher
-
-          import android.Manifest
-          import android.app.Activity
-          import android.app.AlertDialog
-          import android.content.Context
-          import android.content.Intent
-          import android.content.pm.PackageManager
-          import android.graphics.Bitmap
-          import android.graphics.BitmapFactory
-          import android.graphics.Canvas
-          import android.graphics.Color
-          import android.graphics.Paint
-          import android.graphics.Typeface
-          import android.graphics.drawable.Drawable
-          import android.graphics.drawable.GradientDrawable
-          import android.location.Location
-          import android.location.LocationListener
-          import android.location.LocationManager
-          import android.media.AudioManager
-          import android.media.MediaPlayer
-          import android.net.Uri
-          import android.os.Bundle
-          import android.os.Handler
-          import android.os.Looper
-          import android.provider.Settings
-          import android.view.Gravity
-          import android.view.View
-          import android.view.ViewGroup
-          import android.widget.BaseAdapter
-          import android.widget.Button
-          import android.widget.GridView
-          import android.widget.ImageView
-          import android.widget.LinearLayout
-          import android.widget.SeekBar
-          import android.widget.TextView
-          import android.widget.Toast
-          import java.io.File
-          import java.io.FileOutputStream
-          import java.io.InputStream
-          import java.io.OutputStream
-          import java.net.InetSocketAddress
-          import java.net.Socket
-          import java.net.URLEncoder
-          import java.text.SimpleDateFormat
-          import java.util.Date
-          import java.util.Locale
-          import java.util.concurrent.Executors
-          import kotlin.math.roundToInt
-
-          class MainActivity : Activity(), LocationListener {
-              private var tvClock: TextView? = null
-              private var tvDate: TextView? = null
-              private var tvObdBadge: TextView? = null
-              private var tvGpsStatus: TextView? = null
-              private var tvSoc: TextView? = null
-              private var tvSpeed: TextView? = null
-              private var tvLimit: TextView? = null
-              private var tvRange: TextView? = null
-              private var tvFooterInfo: TextView? = null
-              private var tvCharger: TextView? = null
-              private var ivCarPhoto: ImageView? = null
-              private var seekSoc: SeekBar? = null
-
-              private var locationManager: LocationManager? = null
-              private var lastGpsLocation: Location? = null
-              private val bgExecutor = Executors.newSingleThreadExecutor()
-              private val mainHandler = Handler(Looper.getMainLooper())
-              private var isRunning = true
-              private var roadLimit = 60
-              private var chargerIdx = 0
-              private val chargers = listOf(
-                  "● ChargeNET / Panadura CHAdeMO (4.2 km) • Tap to Route",
-                  "● eMotion Fast DC / Kalutara North (8.5 km) • Tap to Route",
-                  "● Galle Rd Type-2 AC / Wadduwa Town (1.4 km) • Tap to Route"
-              )
-
-              data class AppEntry(val label: String, val pkg: String, val icon: Drawable)
-
-              private fun cardBg(fillHex: String, strokeHex: String, radiusDp: Float = 12f): GradientDrawable {
-                  return GradientDrawable().apply {
-                      setColor(Color.parseColor(fillHex))
-                      setStroke(2, Color.parseColor(strokeHex))
-                      cornerRadius = radiusDp * resources.displayMetrics.density
-                  }
-              }
-
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-
-                  Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
-                      mainHandler.post {
-                          try {
-                              val errView = TextView(this).apply {
-                                  text = "ERROR DETAILS:\n${throwable.javaClass.name}: ${throwable.message}\n\n${throwable.stackTraceToString().take(800)}"
-                                  setTextColor(Color.WHITE)
-                                  setBackgroundColor(Color.parseColor("#7F1D1D"))
-                                  textSize = 14f
-                                  setPadding(24, 24, 24, 24)
-                              }
-                              setContentView(errView)
-                          } catch (e: Throwable) {}
-                      }
-                  }
-
-                  try {
-                      buildUi()
-                  } catch (e: Throwable) {
-                      val errView = TextView(this).apply {
-                          text = "UI INIT ERROR:\n${e.message}\n${e.stackTraceToString().take(800)}"
-                          setTextColor(Color.WHITE)
-                          setBackgroundColor(Color.BLACK)
-                          textSize = 14f
-                          setPadding(24, 24, 24, 24)
-                      }
-                      setContentView(errView)
-                  }
-              }
-
-              private fun buildUi() {
-                  val root = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setBackgroundColor(Color.parseColor("#05080E"))
-                      setPadding(16, 12, 16, 12)
-                  }
-
-                  val topBar = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
-                      background = cardBg("#0B111C", "#1E293B", 10f)
-                      setPadding(16, 8, 16, 8)
-                  }
-
-                  tvClock = TextView(this).apply {
-                      text = "22:45"
-                      setTextColor(Color.WHITE)
-                      textSize = 22f
-                      typeface = Typeface.DEFAULT_BOLD
-                  }
-                  tvDate = TextView(this).apply {
-                      text = "   Tue, Dec 15 • Wadduwa"
-                      setTextColor(Color.parseColor("#38BDF8"))
-                      textSize = 13f
-                      typeface = Typeface.DEFAULT_BOLD
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-
-                  val btnVoice = Button(this).apply {
-                      text = "🔊 Welcome Voice"
-                      setTextColor(Color.parseColor("#38BDF8"))
-                      textSize = 12f
-                      background = cardBg("#0C2D48", "#0284C7", 8f)
-                      setPadding(14, 4, 14, 4)
-                      setOnClickListener { speakSafe("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.") }
-                  }
-
-                  tvObdBadge = TextView(this).apply {
-                      text = "Wi-Fi OBD2 • SYNC"
-                      setTextColor(Color.parseColor("#38BDF8"))
-                      textSize = 12f
-                      typeface = Typeface.DEFAULT_BOLD
-                      background = cardBg("#082032", "#0284C7", 8f)
-                      setPadding(14, 8, 14, 8)
-                      val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                      lp.leftMargin = 10
-                      layoutParams = lp
-                      setOnClickListener {
-                          Toast.makeText(this@MainActivity, "Syncing 192.168.0.10:35000...", Toast.LENGTH_SHORT).show()
-                          bgExecutor.execute { pollNissanLeafObdOnce() }
-                      }
-                  }
-
-                  topBar.addView(tvClock)
-                  topBar.addView(tvDate)
-                  topBar.addView(btnVoice)
-                  topBar.addView(tvObdBadge)
-                  root.addView(topBar)
-
-                  val mainRow = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-                          topMargin = 10
-                          bottomMargin = 10
-                      }
-                  }
-
-                  val leftPanel = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      background = cardBg("#0D1522", "#1E293B", 14f)
-                      setPadding(14, 10, 14, 10)
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.45f).apply {
-                          rightMargin = 10
-                      }
-                  }
-
-                  val carTop = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
-                  }
-                  val tvCarTitle = TextView(this).apply {
-                      text = "SONAL'S NISSAN LEAF"
-                      setTextColor(Color.WHITE)
-                      textSize = 12f
-                      typeface = Typeface.DEFAULT_BOLD
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-                  val btnPhoto = Button(this).apply {
-                      text = "📷 Car Photo"
-                      setTextColor(Color.parseColor("#38BDF8"))
-                      textSize = 11f
-                      background = cardBg("#152033", "#38BDF8", 6f)
-                      setPadding(10, 2, 10, 2)
-                      setOnClickListener { openNativeGallery() }
-                  }
-                  tvGpsStatus = TextView(this).apply {
-                      text = "  GPS • READY"
-                      setTextColor(Color.parseColor("#38BDF8"))
-                      textSize = 11f
-                      typeface = Typeface.DEFAULT_BOLD
-                  }
-                  carTop.addView(tvCarTitle)
-                  carTop.addView(btnPhoto)
-                  carTop.addView(tvGpsStatus)
-                  leftPanel.addView(carTop)
-
-                  ivCarPhoto = ImageView(this).apply {
-                      scaleType = ImageView.ScaleType.FIT_CENTER
-                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-                          topMargin = 4
-                          bottomMargin = 4
-                      }
-                      setOnClickListener { openNativeGallery() }
-                  }
-                  loadSavedCarBitmap()
-                  leftPanel.addView(ivCarPhoto)
-
-                  val teleRow = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
-                      background = cardBg("#070B12", "#1E293B", 10f)
-                      setPadding(10, 8, 10, 8)
-                  }
-
-                  val socCol = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-                  socCol.addView(TextView(this).apply { text = "BATTERY SOC"; setTextColor(Color.GRAY); textSize = 10f; typeface = Typeface.DEFAULT_BOLD })
-                  tvSoc = TextView(this).apply { text = "80%"; setTextColor(Color.parseColor("#10B981")); textSize = 26f; typeface = Typeface.DEFAULT_BOLD }
-                  socCol.addView(tvSoc)
-
-                  val speedCol = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f)
-                  }
-                  speedCol.addView(TextView(this).apply { text = "GPS SPEED (KM/H)"; setTextColor(Color.GRAY); textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
-                  val speedLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-                  tvSpeed = TextView(this).apply { text = "0 "; setTextColor(Color.parseColor("#38BDF8")); textSize = 34f; typeface = Typeface.DEFAULT_BOLD }
-                  tvLimit = TextView(this).apply {
-                      text = "60"
-                      setTextColor(Color.BLACK)
-                      textSize = 12f
-                      typeface = Typeface.DEFAULT_BOLD
-                      gravity = Gravity.CENTER
-                      background = cardBg("#FFFFFF", "#EF4444", 16f)
-                      setPadding(10, 4, 10, 4)
-                      setOnClickListener {
-                          val limits = listOf(40, 50, 60, 70, 100)
-                          roadLimit = limits[(limits.indexOf(roadLimit) + 1) % limits.size]
-                          tvLimit?.text = "$roadLimit"
-                          Toast.makeText(this@MainActivity, "Speed Limit: $roadLimit km/h", Toast.LENGTH_SHORT).show()
-                      }
-                  }
-                  speedLine.addView(tvSpeed)
-                  speedLine.addView(tvLimit)
-                  speedCol.addView(speedLine)
-
-                  val rangeCol = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.END
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-                  rangeCol.addView(TextView(this).apply { text = "EST. RANGE"; setTextColor(Color.GRAY); textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.END })
-                  tvRange = TextView(this).apply { text = "180 km"; setTextColor(Color.WHITE); textSize = 24f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.END }
-                  rangeCol.addView(tvRange)
-
-                  teleRow.addView(socCol)
-                  teleRow.addView(speedCol)
-                  teleRow.addView(rangeCol)
-                  leftPanel.addView(teleRow)
-
-                  seekSoc = SeekBar(this).apply {
-                      max = 100
-                      progress = 80
-                      setPadding(4, 10, 4, 6)
-                      setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                          override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                              val v = if (p < 5) 5 else p
-                              updateSocUi(v)
-                          }
-                          override fun onStartTrackingTouch(sb: SeekBar?) {}
-                          override fun onStopTrackingTouch(sb: SeekBar?) {}
-                      })
-                  }
-                  leftPanel.addView(seekSoc)
-
-                  tvFooterInfo = TextView(this).apply {
-                      text = "Pack: 32kWh S-Volt  •  OBD: 192.168.0.10  •  23.1 kWh"
-                      setTextColor(Color.parseColor("#94A3B8"))
-                      textSize = 11f
-                      typeface = Typeface.DEFAULT_BOLD
-                      gravity = Gravity.CENTER
-                      background = cardBg("#060A11", "#1E293B", 8f)
-                      setPadding(8, 6, 8, 6)
-                  }
-                  leftPanel.addView(tvFooterInfo)
-                  mainRow.addView(leftPanel)
-
-                  val rightPanel = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.55f)
-                  }
-
-                  val row1 = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 10 }
-                  }
-                  row1.addView(makeAppTile("LeafSpy Pro", "Wi-Fi ELM327 (32kWh)", "#38BDF8", "com.Turbo3.Leaf_Spy_Pro", true))
-                  row1.addView(makeAppTile("FM Radio", "Head Unit FM Tuner", "#A855F7", "com.android.fmradio", false))
-
-                  val row2 = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-                  }
-                  row2.addView(makeAppTile("Navigation", "Google Maps GPS", "#10B981", "com.google.android.apps.maps", true))
-                  row2.addView(makeAppTile("Bluetooth", "Handsfree & BT Audio", "#3B82F6", "com.android.bluetooth", false))
-
-                  rightPanel.addView(row1)
-                  rightPanel.addView(row2)
-                  mainRow.addView(rightPanel)
-                  root.addView(mainRow)
-
-                  val bottomBar = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      gravity = Gravity.CENTER_VERTICAL
-                      background = cardBg("#0B111C", "#1E293B", 10f)
-                      setPadding(16, 8, 16, 8)
-                  }
-                  tvCharger = TextView(this).apply {
-                      text = chargers[0]
-                      setTextColor(Color.parseColor("#10B981"))
-                      textSize = 12f
-                      typeface = Typeface.DEFAULT_BOLD
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                      setOnClickListener { launchPkg("lk.chargenet.app") }
-                  }
-                  val btnNext = Button(this).apply {
-                      text = "Next Charger"
-                      setTextColor(Color.WHITE)
-                      textSize = 11f
-                      background = cardBg("#152033", "#293548", 7f)
-                      setPadding(12, 4, 12, 4)
-                      setOnClickListener {
-                          chargerIdx = (chargerIdx + 1) % chargers.size
-                          tvCharger?.text = chargers[chargerIdx]
-                      }
-                  }
-                  val btnSettings = Button(this).apply {
-                      text = "Settings"
-                      setTextColor(Color.WHITE)
-                      textSize = 11f
-                      background = cardBg("#152033", "#293548", 7f)
-                      setPadding(12, 4, 12, 4)
-                      val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                      lp.leftMargin = 8
-                      layoutParams = lp
-                      setOnClickListener { launchPkg("com.android.settings") }
-                  }
-                  val btnAllApps = Button(this).apply {
-                      text = "⊞ All Apps"
-                      setTextColor(Color.parseColor("#38BDF8"))
-                      textSize = 12f
-                      typeface = Typeface.DEFAULT_BOLD
-                      background = cardBg("#0C2D48", "#38BDF8", 7f)
-                      setPadding(14, 4, 14, 4)
-                      val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                      lp.leftMargin = 8
-                      layoutParams = lp
-                      setOnClickListener { showNativeAppDrawer() }
-                  }
-
-                  bottomBar.addView(tvCharger)
-                  bottomBar.addView(btnNext)
-                  bottomBar.addView(btnSettings)
-                  bottomBar.addView(btnAllApps)
-                  root.addView(bottomBar)
-
-                  setContentView(root)
-
-                  startClockTimer()
-                  mainHandler.postDelayed({
-                      try { speakSafe("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.") } catch (e: Throwable) {}
-                      try { startGpsSpeedTracker() } catch (e: Throwable) {}
-                      try { startWifiObd2Poller() } catch (e: Throwable) {}
-                  }, 1500)
-              }
-
-              private fun makeAppTile(title: String, sub: String, accentHex: String, pkg: String, rightMargin: Boolean): LinearLayout {
-                  return LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      gravity = Gravity.CENTER
-                      background = cardBg("#101929", "#243247", 14f)
-                      setPadding(14, 14, 14, 14)
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                          if (rightMargin) this.rightMargin = 10
-                      }
-                      addView(TextView(this@MainActivity).apply {
-                          text = title
-                          setTextColor(Color.WHITE)
-                          textSize = 20f
-                          typeface = Typeface.DEFAULT_BOLD
-                          gravity = Gravity.CENTER
-                      })
-                      addView(TextView(this@MainActivity).apply {
-                          text = sub
-                          setTextColor(Color.parseColor(accentHex))
-                          textSize = 12f
-                          typeface = Typeface.DEFAULT_BOLD
-                          gravity = Gravity.CENTER
-                          setPadding(0, 6, 0, 0)
-                      })
-                      setOnClickListener {
-                          Toast.makeText(this@MainActivity, "Opening $title...", Toast.LENGTH_SHORT).show()
-                          launchPkg(pkg)
-                      }
-                  }
-              }
-
-              private fun updateSocUi(soc: Int) {
-                  val usable = (soc / 100.0) * 28.85
-                  val range = (usable * 7.8).roundToInt()
-                  tvSoc?.text = "$soc%"
-                  tvSoc?.setTextColor(if (soc <= 30) Color.parseColor("#F59E0B") else Color.parseColor("#10B981"))
-                  tvRange?.text = "$range km"
-                  tvFooterInfo?.text = String.format(Locale.US, "Pack: 32kWh S-Volt  •  OBD: 192.168.0.10  •  %.1f kWh", usable)
-              }
-
-              private fun startClockTimer() {
-                  val r = object : Runnable {
-                      override fun run() {
-                          if (!isRunning) return
-                          try {
-                              val now = Date()
-                              tvClock?.text = SimpleDateFormat("HH:mm", Locale.US).format(now)
-                              tvDate?.text = "   " + SimpleDateFormat("EEE, MMM dd", Locale.US).format(now) + " • Wadduwa"
-                          } catch (e: Throwable) {}
-                          mainHandler.postDelayed(this, 15000)
-                      }
-                  }
-                  mainHandler.post(r)
-              }
-
-              private fun removeWhiteBg(src: Bitmap): Bitmap {
-                  val w = src.width
-                  val h = src.height
-                  val out = src.copy(Bitmap.Config.ARGB_8888, true)
-                  val pixels = IntArray(w * h)
-                  out.getPixels(pixels, 0, w, 0, 0, w, h)
-                  for (i in pixels.indices) {
-                      val c = pixels[i]
-                      val r = (c shr 16) and 0xFF
-                      val g = (c shr 8) and 0xFF
-                      val b = c and 0xFF
-                      if (r > 235 && g > 235 && b > 235) {
-                          pixels[i] = Color.TRANSPARENT
-                      }
-                  }
-                  out.setPixels(pixels, 0, w, 0, 0, w, h)
-                  return out
-              }
-
-              private fun loadSavedCarBitmap() {
-                  try {
-                      val file = File(filesDir, "sonal_leaf_custom.png")
-                      if (file.exists()) {
-                          val bmp = BitmapFactory.decodeFile(file.absolutePath)
-                          if (bmp != null) {
-                              ivCarPhoto?.setImageBitmap(bmp)
-                              return
-                          }
-                      }
-                      val assetStream = assets.open("leaf_car.png")
-                      val assetBmp = BitmapFactory.decodeStream(assetStream)
-                      assetStream.close()
-                      if (assetBmp != null) {
-                          ivCarPhoto?.setImageBitmap(removeWhiteBg(assetBmp))
-                          return
-                      }
-                  } catch (e: Throwable) {}
-
-                  try {
-                      val bmp = Bitmap.createBitmap(460, 140, Bitmap.Config.ARGB_8888)
-                      val c = Canvas(bmp)
-                      val p = Paint(Paint.ANTI_ALIAS_FLAG)
-                      p.color = Color.parseColor("#1E293B")
-                      c.drawRoundRect(30f, 35f, 430f, 105f, 28f, 28f, p)
-                      p.color = Color.parseColor("#38BDF8")
-                      c.drawRect(36f, 65f, 70f, 73f, p)
-                      p.color = Color.parseColor("#CBD5E1")
-                      c.drawCircle(115f, 105f, 20f, p)
-                      c.drawCircle(355f, 105f, 20f, p)
-                      ivCarPhoto?.setImageBitmap(bmp)
-                  } catch (e: Throwable) {}
-              }
-
-              private fun showNativeAppDrawer() {
-                  try {
-                      val pm = packageManager
-                      val seen = HashSet<String>()
-                      val apps = mutableListOf<AppEntry>()
-
-                      val mainIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
-                      for (ri in pm.queryIntentActivities(mainIntent, 0)) {
-                          val pkg = ri.activityInfo?.packageName ?: continue
-                          if (pkg == packageName || seen.contains(pkg)) continue
-                          seen.add(pkg)
-                          apps.add(AppEntry(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm)))
-                      }
-                      for (appInfo in pm.getInstalledApplications(0)) {
-                          val pkg = appInfo.packageName ?: continue
-                          if (pkg == packageName || seen.contains(pkg)) continue
-                          if (pm.getLaunchIntentForPackage(pkg) == null) continue
-                          seen.add(pkg)
-                          apps.add(AppEntry(pm.getApplicationLabel(appInfo).toString(), pkg, pm.getApplicationIcon(appInfo)))
-                      }
-                      apps.sortBy { it.label.lowercase(Locale.US) }
-
-                      val grid = GridView(this).apply {
-                          numColumns = 5
-                          verticalSpacing = 16
-                          horizontalSpacing = 12
-                          setPadding(20, 20, 20, 20)
-                          setBackgroundColor(Color.parseColor("#0F172A"))
-                      }
-                      val dialog = AlertDialog.Builder(this)
-                          .setTitle("All Player Apps (${apps.size})")
-                          .setView(grid)
-                          .setNegativeButton("Close", null)
-                          .create()
-
-                      grid.adapter = object : BaseAdapter() {
-                          override fun getCount(): Int = apps.size
-                          override fun getItem(pos: Int): Any = apps[pos]
-                          override fun getItemId(pos: Int): Long = pos.toLong()
-                          override fun getView(pos: Int, convertView: View?, parent: ViewGroup?): View {
-                              val item = apps[pos]
-                              val box = LinearLayout(this@MainActivity).apply {
-                                  orientation = LinearLayout.VERTICAL
-                                  gravity = Gravity.CENTER
-                                  setPadding(8, 12, 8, 12)
-                                  background = cardBg("#1E293B", "#334155", 8f)
-                              }
-                              val iv = ImageView(this@MainActivity).apply {
-                                  setImageDrawable(item.icon)
-                                  layoutParams = LinearLayout.LayoutParams(64, 64)
-                              }
-                              val tv = TextView(this@MainActivity).apply {
-                                  text = item.label
-                                  setTextColor(Color.WHITE)
-                                  textSize = 12f
-                                  maxLines = 1
-                                  gravity = Gravity.CENTER
-                                  setPadding(0, 8, 0, 0)
-                              }
-                              box.addView(iv)
-                              box.addView(tv)
-                              box.setOnClickListener {
-                                  dialog.dismiss()
-                                  launchPkg(item.pkg)
-                              }
-                              return box
-                          }
-                      }
-                      dialog.show()
-                  } catch (e: Throwable) {}
-              }
-
-              private fun openNativeGallery() {
-                  try {
-                      startActivityForResult(Intent(Intent.ACTION_PICK).apply { type = "image/*" }, 202)
-                  } catch (e: Throwable) {
+              Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+                  mainHandler.post {
                       try {
-                          startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply {
-                              addCategory(Intent.CATEGORY_OPENABLE)
-                              type = "image/*"
-                          }, 202)
-                      } catch (ex: Throwable) {
-                          Toast.makeText(this, "No Gallery App Found", Toast.LENGTH_SHORT).show()
-                      }
-                  }
-              }
-
-              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-                  super.onActivityResult(requestCode, resultCode, data)
-                  if (requestCode == 202 && resultCode == RESULT_OK) {
-                      val uri = data?.data ?: return
-                      bgExecutor.execute {
-                          try {
-                              val input = contentResolver.openInputStream(uri) ?: return@execute
-                              val orig = BitmapFactory.decodeStream(input)
-                              input.close()
-                              if (orig == null) return@execute
-                              val maxW = 720
-                              val scale = if (orig.width > maxW) maxW.toFloat() / orig.width else 1f
-                              val scaled = Bitmap.createScaledBitmap(orig, (orig.width * scale).toInt(), (orig.height * scale).toInt(), true)
-                              val clean = removeWhiteBg(scaled)
-                              val outFile = File(filesDir, "sonal_leaf_custom.png")
-                              FileOutputStream(outFile).use { clean.compress(Bitmap.CompressFormat.PNG, 95, it) }
-                              runOnUiThread {
-                                  ivCarPhoto?.setImageBitmap(clean)
-                                  Toast.makeText(this, "Nissan Leaf Photo Saved!", Toast.LENGTH_SHORT).show()
-                              }
-                          } catch (e: Throwable) {}
-                      }
-                  }
-              }
-
-              private fun startWifiObd2Poller() {
-                  bgExecutor.execute {
-                      while (isRunning) {
-                          pollNissanLeafObdOnce()
-                          try { Thread.sleep(3500) } catch (e: InterruptedException) { break }
-                      }
-                  }
-              }
-
-              private fun pollNissanLeafObdOnce() {
-                  var socket: Socket? = null
-                  try {
-                      socket = Socket()
-                      socket.connect(InetSocketAddress("192.168.0.10", 35000), 1200)
-                      socket.soTimeout = 1500
-                      val out = socket.getOutputStream()
-                      val inp = socket.getInputStream()
-
-                      sendObdCmd(out, inp, "ATE0")
-                      sendObdCmd(out, inp, "ATL0")
-                      sendObdCmd(out, inp, "ATS0")
-                      sendObdCmd(out, inp, "ATH0")
-                      sendObdCmd(out, inp, "ATSP6")
-                      sendObdCmd(out, inp, "ATSH79B")
-                      sendObdCmd(out, inp, "ATCRA7BB")
-                      sendObdCmd(out, inp, "ATFCSH79B")
-                      sendObdCmd(out, inp, "ATFCSD300000")
-                      sendObdCmd(out, inp, "ATFCSM1")
-
-                      val resp = sendObdCmd(out, inp, "2101")
-                      val parsed = parseLeaf2101(resp)
-                      runOnUiThread {
-                          if (parsed != null) {
-                              val (soc, isCharging, _) = parsed
-                              val socInt = soc.roundToInt()
-                              seekSoc?.progress = socInt
-                              updateSocUi(socInt)
-                              tvObdBadge?.text = if (isCharging) "⚡ CHARGING $socInt%" else "OBD2 LIVE • $socInt%"
-                              tvObdBadge?.setTextColor(Color.parseColor("#10B981"))
-                          } else {
-                              tvObdBadge?.text = "OBD2 CONNECTED"
-                              tvObdBadge?.setTextColor(Color.parseColor("#10B981"))
+                          val errView = TextView(this).apply {
+                              text = "ERROR DETAILS:\n${throwable.javaClass.name}: ${throwable.message}\n\n${throwable.stackTraceToString().take(800)}"
+                              setTextColor(Color.WHITE)
+                              setBackgroundColor(Color.parseColor("#7F1D1D"))
+                              textSize = 14f
+                              setPadding(24, 24, 24, 24)
                           }
-                      }
-                  } catch (e: Throwable) {
-                  } finally {
-                      try { socket?.close() } catch (e: Throwable) {}
-                  }
-              }
-
-              private fun sendObdCmd(out: OutputStream, inp: InputStream, cmd: String): String {
-                  out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
-                  out.flush()
-                  val sb = StringBuilder()
-                  val buf = ByteArray(512)
-                  val start = System.currentTimeMillis()
-                  while (System.currentTimeMillis() - start < 1100) {
-                      if (inp.available() > 0) {
-                          val len = inp.read(buf)
-                          if (len > 0) {
-                              sb.append(String(buf, 0, len, Charsets.US_ASCII))
-                              if (sb.contains(">")) break
-                          }
-                      } else {
-                          Thread.sleep(25)
-                      }
-                  }
-                  return sb.toString()
-              }
-
-              private fun parseLeaf2101(raw: String): Triple<Float, Boolean, Float>? {
-                  val lines = raw.split("\r", "\n")
-                      .map { it.trim().replace(" ", "") }
-                      .filter { it.matches(Regex("^[0-9A-Fa-f]{4,}$")) }
-                  if (lines.isEmpty()) return null
-                  val payload = StringBuilder()
-                  for (line in lines) {
-                      if (line.length > 2) payload.append(line.substring(2))
-                  }
-                  val hex = payload.toString()
-                  if (hex.length < 72) return null
-                  val bytes = mutableListOf<Int>()
-                  var i = 0
-                  while (i + 1 < hex.length) {
-                      bytes.add(hex.substring(i, i + 2).toInt(16))
-                      i += 2
-                  }
-                  if (bytes.size < 36) return null
-                  val rawSoc = (bytes[30] shl 16) or (bytes[31] shl 8) or bytes[32]
-                  val soc = (rawSoc / 10000.0f).coerceIn(0f, 100f)
-                  val rawSoh = (bytes[27] shl 8) or bytes[28]
-                  val soh = (rawSoh / 100.0f).coerceIn(0f, 100f)
-                  val currentRaw = (bytes[0] shl 24) or (bytes[1] shl 16) or (bytes[2] shl 8) or bytes[3]
-                  val isCharging = currentRaw < -200 || (bytes.size > 34 && (bytes[34] and 0x0C) != 0)
-                  return Triple(soc, isCharging, soh)
-              }
-
-              private fun startGpsSpeedTracker() {
-                  locationManager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-                  val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                  val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                  if (fine || coarse) {
-                      listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER).forEach { prov ->
-                          try {
-                              if (locationManager?.allProviders?.contains(prov) == true) {
-                                  locationManager?.requestLocationUpdates(prov, 800L, 0f, this)
-                              }
-                          } catch (e: Throwable) {}
-                      }
-                  } else {
-                      try {
-                          requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 101)
+                          setContentView(errView)
                       } catch (e: Throwable) {}
                   }
               }
 
-              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-                  if (requestCode == 101 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                      try { startGpsSpeedTracker() } catch (e: Throwable) {}
+              try {
+                  buildUi()
+              } catch (e: Throwable) {
+                  val errView = TextView(this).apply {
+                      text = "UI INIT ERROR:\n${e.message}\n${e.stackTraceToString().take(800)}"
+                      setTextColor(Color.WHITE)
+                      setBackgroundColor(Color.BLACK)
+                      textSize = 14f
+                      setPadding(24, 24, 24, 24)
                   }
-              }
-
-              override fun onLocationChanged(location: Location) {
-                  var speedMps = if (location.hasSpeed()) location.speed else 0f
-                  val prev = lastGpsLocation
-                  if (speedMps <= 0.1f && prev != null) {
-                      val dtSec = (location.time - prev.time) / 1000.0f
-                      if (dtSec in 0.4f..10.0f) {
-                          val dist = prev.distanceTo(location)
-                          if (dist > 1.2f) speedMps = dist / dtSec
-                      }
-                  }
-                  lastGpsLocation = location
-                  val kmh = (speedMps * 3.6f).roundToInt().coerceIn(0, 220)
-                  runOnUiThread {
-                      tvSpeed?.text = "$kmh "
-                      val over = kmh > roadLimit
-                      tvSpeed?.setTextColor(if (over) Color.parseColor("#EF4444") else Color.parseColor("#10B981"))
-                      tvGpsStatus?.text = if (over) "  ⚠ OVERSPEED" else "  GPS • $kmh KM/H"
-                  }
-              }
-
-              private fun speakSafe(text: String) {
-                  Toast.makeText(this, "🔔 $text", Toast.LENGTH_LONG).show()
-                  try {
-                      val encoded = URLEncoder.encode(text, "UTF-8")
-                      val url = "https://translate.google.com/translate_tts?ie=UTF-8&q=$encoded&tl=en&client=tw-ob"
-                      MediaPlayer().apply {
-                          setAudioStreamType(AudioManager.STREAM_MUSIC)
-                          setDataSource(url)
-                          prepareAsync()
-                          setOnPreparedListener { start() }
-                          setOnCompletionListener { release() }
-                          setOnErrorListener { mp, _, _ -> mp.release(); true }
-                      }
-                  } catch (e: Throwable) {}
-              }
-
-              private fun launchPkg(packageName: String) {
-                  try {
-                      val intent = packageManager.getLaunchIntentForPackage(packageName)
-                      if (intent != null) {
-                          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                          startActivity(intent)
-                          return
-                      }
-                      when {
-                          packageName.contains("WIFI_SETTINGS") -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                          packageName.contains("bluetooth") -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                          else -> startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                      }
-                  } catch (e: Throwable) {}
-              }
-
-              override fun onDestroy() {
-                  isRunning = false
-                  try { bgExecutor.shutdownNow() } catch (e: Throwable) {}
-                  super.onDestroy()
+                  setContentView(errView)
               }
           }
-          EOF
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
+          private fun buildUi() {
+              val root = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  setBackgroundColor(Color.parseColor("#05080E"))
+                  setPadding(16, 12, 16, 12)
+              }
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.4'
+              val topBar = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  gravity = Gravity.CENTER_VERTICAL
+                  background = cardBg("#0B111C", "#1E293B", 10f)
+                  setPadding(16, 8, 16, 8)
+              }
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+              tvClock = TextView(this).apply {
+                  text = "22:45"
+                  setTextColor(Color.WHITE)
+                  textSize = 22f
+                  typeface = Typeface.DEFAULT_BOLD
+              }
+              tvDate = TextView(this).apply {
+                  text = "   Tue, Dec 15 • Wadduwa"
+                  setTextColor(Color.parseColor("#38BDF8"))
+                  textSize = 13f
+                  typeface = Typeface.DEFAULT_BOLD
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+              }
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Sonal-Leaf-Launcher-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+              val btnVoice = Button(this).apply {
+                  text = "🔊 Welcome Voice"
+                  setTextColor(Color.parseColor("#38BDF8"))
+                  textSize = 12f
+                  background = cardBg("#0C2D48", "#0284C7", 8f)
+                  setPadding(14, 4, 14, 4)
+                  setOnClickListener { speakSafe("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.") }
+              }
+
+              tvObdBadge = TextView(this).apply {
+                  text = "Wi-Fi OBD2 • SYNC"
+                  setTextColor(Color.parseColor("#38BDF8"))
+                  textSize = 12f
+                  typeface = Typeface.DEFAULT_BOLD
+                  background = cardBg("#082032", "#0284C7", 8f)
+                  setPadding(14, 8, 14, 8)
+                  val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                  lp.leftMargin = 10
+                  layoutParams = lp
+                  setOnClickListener {
+                      Toast.makeText(this@MainActivity, "Syncing 192.168.0.10:35000...", Toast.LENGTH_SHORT).show()
+                      bgExecutor.execute { pollNissanLeafObdOnce() }
+                  }
+              }
+
+              topBar.addView(tvClock)
+              topBar.addView(tvDate)
+              topBar.addView(btnVoice)
+              topBar.addView(tvObdBadge)
+              root.addView(topBar)
+
+              val mainRow = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                      topMargin = 10
+                      bottomMargin = 10
+                  }
+              }
+
+              val leftPanel = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  background = cardBg("#0D1522", "#1E293B", 14f)
+                  setPadding(14, 10, 14, 10)
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.45f).apply {
+                      rightMargin = 10
+                  }
+              }
+
+              val carTop = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  gravity = Gravity.CENTER_VERTICAL
+              }
+              val tvCarTitle = TextView(this).apply {
+                  text = "SONAL'S NISSAN LEAF"
+                  setTextColor(Color.WHITE)
+                  textSize = 12f
+                  typeface = Typeface.DEFAULT_BOLD
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+              }
+              val btnPhoto = Button(this).apply {
+                  text = "📷 Car Photo"
+                  setTextColor(Color.parseColor("#38BDF8"))
+                  textSize = 11f
+                  background = cardBg("#152033", "#38BDF8", 6f)
+                  setPadding(10, 2, 10, 2)
+                  setOnClickListener { openNativeGallery() }
+              }
+              tvGpsStatus = TextView(this).apply {
+                  text = "  GPS • TAP"
+                  setTextColor(Color.parseColor("#38BDF8"))
+                  textSize = 11f
+                  typeface = Typeface.DEFAULT_BOLD
+                  setOnClickListener { startGpsSpeedTracker(true) }
+              }
+              carTop.addView(tvCarTitle)
+              carTop.addView(btnPhoto)
+              carTop.addView(tvGpsStatus)
+              leftPanel.addView(carTop)
+
+              ivCarPhoto = ImageView(this).apply {
+                  scaleType = ImageView.ScaleType.FIT_CENTER
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                      topMargin = 4
+                      bottomMargin = 4
+                  }
+                  setOnClickListener { openNativeGallery() }
+              }
+              loadSavedCarBitmap()
+              leftPanel.addView(ivCarPhoto)
+
+              val teleRow = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  gravity = Gravity.CENTER_VERTICAL
+                  background = cardBg("#070B12", "#1E293B", 10f)
+                  setPadding(10, 8, 10, 8)
+              }
+
+              val socCol = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+              }
+              socCol.addView(TextView(this).apply { text = "BATTERY SOC"; setTextColor(Color.GRAY); textSize = 10f; typeface = Typeface.DEFAULT_BOLD })
+              tvSoc = TextView(this).apply { text = "80%"; setTextColor(Color.parseColor("#10B981")); textSize = 26f; typeface = Typeface.DEFAULT_BOLD }
+              socCol.addView(tvSoc)
+
+              val speedCol = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  gravity = Gravity.CENTER
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f)
+              }
+              speedCol.addView(TextView(this).apply { text = "GPS SPEED (KM/H)"; setTextColor(Color.GRAY); textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+              val speedLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+              tvSpeed = TextView(this).apply { text = "0 "; setTextColor(Color.parseColor("#38BDF8")); textSize = 34f; typeface = Typeface.DEFAULT_BOLD }
+              tvLimit = TextView(this).apply {
+                  text = "60"
+                  setTextColor(Color.BLACK)
+                  textSize = 12f
+                  typeface = Typeface.DEFAULT_BOLD
+                  gravity = Gravity.CENTER
+                  background = cardBg("#FFFFFF", "#EF4444", 16f)
+                  setPadding(10, 4, 10, 4)
+                  setOnClickListener {
+                      val limits = listOf(40, 50, 60, 70, 100)
+                      roadLimit = limits[(limits.indexOf(roadLimit) + 1) % limits.size]
+                      tvLimit?.text = "$roadLimit"
+                      Toast.makeText(this@MainActivity, "Speed Limit: $roadLimit km/h", Toast.LENGTH_SHORT).show()
+                  }
+              }
+              speedLine.addView(tvSpeed)
+              speedLine.addView(tvLimit)
+              speedCol.addView(speedLine)
+
+              val rangeCol = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  gravity = Gravity.END
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+              }
+              rangeCol.addView(TextView(this).apply { text = "EST. RANGE"; setTextColor(Color.GRAY); textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.END })
+              tvRange = TextView(this).apply { text = "180 km"; setTextColor(Color.WHITE); textSize = 24f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.END }
+              rangeCol.addView(tvRange)
+
+              teleRow.addView(socCol)
+              teleRow.addView(speedCol)
+              teleRow.addView(rangeCol)
+              leftPanel.addView(teleRow)
+
+              seekSoc = SeekBar(this).apply {
+                  max = 100
+                  progress = 80
+                  setPadding(4, 10, 4, 6)
+                  setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                      override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                          val v = if (p < 5) 5 else p
+                          updateSocUi(v)
+                      }
+                      override fun onStartTrackingTouch(sb: SeekBar?) {}
+                      override fun onStopTrackingTouch(sb: SeekBar?) {}
+                  })
+              }
+              leftPanel.addView(seekSoc)
+
+              tvFooterInfo = TextView(this).apply {
+                  text = "Pack: 32kWh S-Volt  •  OBD: 192.168.0.10  •  23.1 kWh"
+                  setTextColor(Color.parseColor("#94A3B8"))
+                  textSize = 11f
+                  typeface = Typeface.DEFAULT_BOLD
+                  gravity = Gravity.CENTER
+                  background = cardBg("#060A11", "#1E293B", 8f)
+                  setPadding(8, 6, 8, 6)
+              }
+              leftPanel.addView(tvFooterInfo)
+              mainRow.addView(leftPanel)
+
+              val rightPanel = LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.55f)
+              }
+
+              val row1 = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 10 }
+              }
+              row1.addView(makeAppTile("LeafSpy Pro", "Wi-Fi ELM327 (32kWh)", "#38BDF8", "com.Turbo3.Leaf_Spy_Pro", true))
+              row1.addView(makeAppTile("FM Radio", "Head Unit FM Tuner", "#A855F7", "com.android.fmradio", false))
+
+              val row2 = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+              }
+              row2.addView(makeAppTile("Navigation", "Google Maps GPS", "#10B981", "com.google.android.apps.maps", true))
+              row2.addView(makeAppTile("Bluetooth", "Handsfree & BT Audio", "#3B82F6", "com.android.bluetooth", false))
+
+              rightPanel.addView(row1)
+              rightPanel.addView(row2)
+              mainRow.addView(rightPanel)
+              root.addView(mainRow)
+
+              val bottomBar = LinearLayout(this).apply {
+                  orientation = LinearLayout.HORIZONTAL
+                  gravity = Gravity.CENTER_VERTICAL
+                  background = cardBg("#0B111C", "#1E293B", 10f)
+                  setPadding(16, 8, 16, 8)
+              }
+              tvCharger = TextView(this).apply {
+                  text = chargers[0]
+                  setTextColor(Color.parseColor("#10B981"))
+                  textSize = 12f
+                  typeface = Typeface.DEFAULT_BOLD
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  setOnClickListener { launchPkg("lk.chargenet.app") }
+              }
+              val btnNext = Button(this).apply {
+                  text = "Next Charger"
+                  setTextColor(Color.WHITE)
+                  textSize = 11f
+                  background = cardBg("#152033", "#293548", 7f)
+                  setPadding(12, 4, 12, 4)
+                  setOnClickListener {
+                      chargerIdx = (chargerIdx + 1) % chargers.size
+                      tvCharger?.text = chargers[chargerIdx]
+                  }
+              }
+              val btnSettings = Button(this).apply {
+                  text = "Settings"
+                  setTextColor(Color.WHITE)
+                  textSize = 11f
+                  background = cardBg("#152033", "#293548", 7f)
+                  setPadding(12, 4, 12, 4)
+                  val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                  lp.leftMargin = 8
+                  layoutParams = lp
+                  setOnClickListener { launchPkg("com.android.settings") }
+              }
+              val btnAllApps = Button(this).apply {
+                  text = "⊞ All Apps"
+                  setTextColor(Color.parseColor("#38BDF8"))
+                  textSize = 12f
+                  typeface = Typeface.DEFAULT_BOLD
+                  background = cardBg("#0C2D48", "#38BDF8", 7f)
+                  setPadding(14, 4, 14, 4)
+                  val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                  lp.leftMargin = 8
+                  layoutParams = lp
+                  setOnClickListener { showNativeAppDrawer() }
+              }
+
+              bottomBar.addView(tvCharger)
+              bottomBar.addView(btnNext)
+              bottomBar.addView(btnSettings)
+              bottomBar.addView(btnAllApps)
+              root.addView(bottomBar)
+
+              setContentView(root)
+
+              startClockTimer()
+              mainHandler.postDelayed({
+                  try { speakSafe("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.") } catch (e: Throwable) {}
+                  try { startGpsSpeedTracker(false) } catch (e: Throwable) {}
+                  try { startWifiObd2Poller() } catch (e: Throwable) {}
+              }, 1200)
+          }
+
+          private fun makeAppTile(title: String, sub: String, accentHex: String, pkg: String, rightMargin: Boolean): LinearLayout {
+              return LinearLayout(this).apply {
+                  orientation = LinearLayout.VERTICAL
+                  gravity = Gravity.CENTER
+                  background = cardBg("#101929", "#243247", 14f)
+                  setPadding(14, 14, 14, 14)
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                      if (rightMargin) this.rightMargin = 10
+                  }
+                  addView(TextView(this@MainActivity).apply {
+                      text = title
+                      setTextColor(Color.WHITE)
+                      textSize = 20f
+                      typeface = Typeface.DEFAULT_BOLD
+                      gravity = Gravity.CENTER
+                  })
+                  addView(TextView(this@MainActivity).apply {
+                      text = sub
+                      setTextColor(Color.parseColor(accentHex))
+                      textSize = 12f
+                      typeface = Typeface.DEFAULT_BOLD
+                      gravity = Gravity.CENTER
+                      setPadding(0, 6, 0, 0)
+                  })
+                  setOnClickListener {
+                      Toast.makeText(this@MainActivity, "Opening $title...", Toast.LENGTH_SHORT).show()
+                      launchPkg(pkg)
+                  }
+              }
+          }
+
+          private fun updateSocUi(soc: Int) {
+              val usable = (soc / 100.0) * 28.85
+              val range = (usable * 7.8).roundToInt()
+              tvSoc?.text = "$soc%"
+              tvSoc?.setTextColor(if (soc <= 30) Color.parseColor("#F59E0B") else Color.parseColor("#10B981"))
+              tvRange?.text = "$range km"
+              tvFooterInfo?.text = String.format(Locale.US, "Pack: 32kWh S-Volt  •  OBD: 192.168.0.10  •  %.1f kWh", usable)
+          }
+
+          private fun startClockTimer() {
+              val r = object : Runnable {
+                  override fun run() {
+                      if (!isRunning) return
+                      try {
+                          val now = Date()
+                          tvClock?.text = SimpleDateFormat("HH:mm", Locale.US).format(now)
+                          tvDate?.text = "   " + SimpleDateFormat("EEE, MMM dd", Locale.US).format(now) + " • Wadduwa"
+                      } catch (e: Throwable) {}
+                      mainHandler.postDelayed(this, 15000)
+                  }
+              }
+              mainHandler.post(r)
+          }
+
+          private fun removeWhiteBg(src: Bitmap): Bitmap {
+              val w = src.width
+              val h = src.height
+              val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+              val pixels = IntArray(w * h)
+              src.getPixels(pixels, 0, w, 0, 0, w, h)
+              for (i in pixels.indices) {
+                  val c = pixels[i]
+                  val r = (c shr 16) and 0xFF
+                  val g = (c shr 8) and 0xFF
+                  val b = c and 0xFF
+                  if (r > 235 && g > 235 && b > 235) {
+                      pixels[i] = Color.TRANSPARENT
+                  }
+              }
+              out.setPixels(pixels, 0, w, 0, 0, w, h)
+              return out
+          }
+
+          private fun loadSavedCarBitmap() {
+              try {
+                  val file = File(filesDir, "sonal_leaf_custom.png")
+                  if (file.exists()) {
+                      val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                      if (bmp != null) {
+                          ivCarPhoto?.setImageBitmap(bmp)
+                          return
+                      }
+                  }
+                  try {
+                      assets.open("leaf_car.jpg").use { inp ->
+                          val raw = BitmapFactory.decodeStream(inp)
+                          if (raw != null) {
+                              val scaled = Bitmap.createScaledBitmap(raw, 480, (480f * raw.height / raw.width).toInt(), true)
+                              ivCarPhoto?.setImageBitmap(removeWhiteBg(scaled))
+                              return
+                          }
+                      }
+                  } catch (e: Throwable) {}
+
+                  val bmp = Bitmap.createBitmap(460, 140, Bitmap.Config.ARGB_8888)
+                  val c = Canvas(bmp)
+                  val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                  p.color = Color.parseColor("#1E293B")
+                  c.drawRoundRect(30f, 35f, 430f, 105f, 28f, 28f, p)
+                  p.color = Color.parseColor("#38BDF8")
+                  c.drawRect(36f, 65f, 70f, 73f, p)
+                  p.color = Color.parseColor("#CBD5E1")
+                  c.drawCircle(115f, 105f, 20f, p)
+                  c.drawCircle(355f, 105f, 20f, p)
+                  ivCarPhoto?.setImageBitmap(bmp)
+              } catch (e: Throwable) {}
+          }
+
+          private fun showNativeAppDrawer() {
+              try {
+                  val pm = packageManager
+                  val seen = HashSet<String>()
+                  val apps = mutableListOf<AppEntry>()
+
+                  val mainIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+                  for (ri in pm.queryIntentActivities(mainIntent, 0)) {
+                      val pkg = ri.activityInfo?.packageName ?: continue
+                      if (pkg == packageName || seen.contains(pkg)) continue
+                      seen.add(pkg)
+                      apps.add(AppEntry(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm)))
+                  }
+                  for (appInfo in pm.getInstalledApplications(0)) {
+                      val pkg = appInfo.packageName ?: continue
+                      if (pkg == packageName || seen.contains(pkg)) continue
+                      if (pm.getLaunchIntentForPackage(pkg) == null) continue
+                      seen.add(pkg)
+                      apps.add(AppEntry(pm.getApplicationLabel(appInfo).toString(), pkg, pm.getApplicationIcon(appInfo)))
+                  }
+                  apps.sortBy { it.label.lowercase(Locale.US) }
+
+                  val grid = GridView(this).apply {
+                      numColumns = 5
+                      verticalSpacing = 16
+                      horizontalSpacing = 12
+                      setPadding(20, 20, 20, 20)
+                      setBackgroundColor(Color.parseColor("#0F172A"))
+                  }
+                  val dialog = AlertDialog.Builder(this)
+                      .setTitle("All Player Apps (${apps.size})")
+                      .setView(grid)
+                      .setNegativeButton("Close", null)
+                      .create()
+
+                  grid.adapter = object : BaseAdapter() {
+                      override fun getCount(): Int = apps.size
+                      override fun getItem(pos: Int): Any = apps[pos]
+                      override fun getItemId(pos: Int): Long = pos.toLong()
+                      override fun getView(pos: Int, convertView: View?, parent: ViewGroup?): View {
+                          val item = apps[pos]
+                          val box = LinearLayout(this@MainActivity).apply {
+                              orientation = LinearLayout.VERTICAL
+                              gravity = Gravity.CENTER
+                              setPadding(8, 12, 8, 12)
+                              background = cardBg("#1E293B", "#334155", 8f)
+                          }
+                          val iv = ImageView(this@MainActivity).apply {
+                              setImageDrawable(item.icon)
+                              layoutParams = LinearLayout.LayoutParams(64, 64)
+                          }
+                          val tv = TextView(this@MainActivity).apply {
+                              text = item.label
+                              setTextColor(Color.WHITE)
+                              textSize = 12f
+                              maxLines = 1
+                              gravity = Gravity.CENTER
+                              setPadding(0, 8, 0, 0)
+                          }
+                          box.addView(iv)
+                          box.addView(tv)
+                          box.setOnClickListener {
+                              dialog.dismiss()
+                              launchPkg(item.pkg)
+                          }
+                          return box
+                      }
+                  }
+                  dialog.show()
+              } catch (e: Throwable) {}
+          }
+
+          private fun openNativeGallery() {
+              try {
+                  startActivityForResult(Intent(Intent.ACTION_PICK).apply { type = "image/*" }, 202)
+              } catch (e: Throwable) {
+                  try {
+                      startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply {
+                          addCategory(Intent.CATEGORY_OPENABLE)
+                          type = "image/*"
+                      }, 202)
+                  } catch (ex: Throwable) {
+                      Toast.makeText(this, "No Gallery App Found", Toast.LENGTH_SHORT).show()
+                  }
+              }
+          }
+
+          override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+              super.onActivityResult(requestCode, resultCode, data)
+              if (requestCode == 202 && resultCode == RESULT_OK) {
+                  val uri = data?.data ?: return
+                  bgExecutor.execute {
+                      try {
+                          val input = contentResolver.openInputStream(uri) ?: return@execute
+                          val orig = BitmapFactory.decodeStream(input)
+                          input.close()
+                          if (orig == null) return@execute
+                          val maxW = 640
+                          val scale = if (orig.width > maxW) maxW.toFloat() / orig.width else 1f
+                          val scaled = Bitmap.createScaledBitmap(orig, (orig.width * scale).toInt(), (orig.height * scale).toInt(), true)
+                          val outFile = File(filesDir, "sonal_leaf_custom.png")
+                          FileOutputStream(outFile).use { scaled.compress(Bitmap.CompressFormat.PNG, 95, it) }
+                          runOnUiThread {
+                              ivCarPhoto?.setImageBitmap(scaled)
+                              Toast.makeText(this, "Nissan Leaf Photo Saved!", Toast.LENGTH_SHORT).show()
+                          }
+                      } catch (e: Throwable) {}
+                  }
+              }
+          }
+
+          private fun startWifiObd2Poller() {
+              bgExecutor.execute {
+                  while (isRunning) {
+                      pollNissanLeafObdOnce()
+                      try { Thread.sleep(4000) } catch (e: InterruptedException) { break }
+                  }
+              }
+          }
+
+          private fun pollNissanLeafObdOnce() {
+              var socket: Socket? = null
+              try {
+                  socket = Socket()
+                  socket.connect(InetSocketAddress("192.168.0.10", 35000), 1200)
+                  socket.soTimeout = 1500
+                  val out = socket.getOutputStream()
+                  val inp = socket.getInputStream()
+
+                  sendObdCmd(out, inp, "ATE0")
+                  sendObdCmd(out, inp, "ATL0")
+                  sendObdCmd(out, inp, "ATS0")
+                  sendObdCmd(out, inp, "ATH0")
+                  sendObdCmd(out, inp, "ATSP6")
+                  sendObdCmd(out, inp, "ATSH79B")
+                  sendObdCmd(out, inp, "ATCRA7BB")
+                  sendObdCmd(out, inp, "ATFCSH79B")
+                  sendObdCmd(out, inp, "ATFCSD300000")
+                  sendObdCmd(out, inp, "ATFCSM1")
+
+                  val resp = sendObdCmd(out, inp, "2101")
+                  val parsed = parseLeaf2101(resp)
+                  runOnUiThread {
+                      if (parsed != null) {
+                          val (soc, isCharging, _) = parsed
+                          val socInt = soc.roundToInt()
+                          seekSoc?.progress = socInt
+                          updateSocUi(socInt)
+                          tvObdBadge?.text = if (isCharging) "⚡ CHARGING $socInt%" else "OBD2 LIVE • $socInt%"
+                          tvObdBadge?.setTextColor(Color.parseColor("#10B981"))
+                      } else {
+                          tvObdBadge?.text = "OBD2 CONNECTED"
+                          tvObdBadge?.setTextColor(Color.parseColor("#10B981"))
+                      }
+                  }
+              } catch (e: Throwable) {
+              } finally {
+                  try { socket?.close() } catch (e: Throwable) {}
+              }
+          }
+
+          private fun sendObdCmd(out: OutputStream, inp: InputStream, cmd: String): String {
+              out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
+              out.flush()
+              val sb = StringBuilder()
+              val buf = ByteArray(512)
+              val start = System.currentTimeMillis()
+              while (System.currentTimeMillis() - start < 1100) {
+                  if (inp.available() > 0) {
+                      val len = inp.read(buf)
+                      if (len > 0) {
+                          sb.append(String(buf, 0, len, Charsets.US_ASCII))
+                          if (sb.contains(">")) break
+                      }
+                  } else {
+                      Thread.sleep(25)
+                  }
+              }
+              return sb.toString()
+          }
+
+          private fun parseLeaf2101(raw: String): Triple<Float, Boolean, Float>? {
+              val lines = raw.split("\r", "\n")
+                  .map { it.trim().replace(" ", "") }
+                  .filter { it.matches(Regex("^[0-9A-Fa-f]{4,}$")) }
+              if (lines.isEmpty()) return null
+              val payload = StringBuilder()
+              for (line in lines) {
+                  if (line.length > 2) payload.append(line.substring(2))
+              }
+              val hex = payload.toString()
+              if (hex.length < 72) return null
+              val bytes = mutableListOf<Int>()
+              var i = 0
+              while (i + 1 < hex.length) {
+                  bytes.add(hex.substring(i, i + 2).toInt(16))
+                  i += 2
+              }
+              if (bytes.size < 36) return null
+              val rawSoc = (bytes[30] shl 16) or (bytes[31] shl 8) or bytes[32]
+              val soc = (rawSoc / 10000.0f).coerceIn(0f, 100f)
+              val rawSoh = (bytes[27] shl 8) or bytes[28]
+              val soh = (rawSoh / 100.0f).coerceIn(0f, 100f)
+              val currentRaw = (bytes[0] shl 24) or (bytes[1] shl 16) or (bytes[2] shl 8) or bytes[3]
+              val isCharging = currentRaw < -200 || (bytes.size > 34 && (bytes[34] and 0x0C) != 0)
+              return Triple(soc, isCharging, soh)
+          }
+
+          private fun startGpsSpeedTracker(askPermission: Boolean) {
+              locationManager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+              val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+              val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+              if (fine || coarse) {
+                  try {
+                      if (locationManager?.allProviders?.contains(LocationManager.GPS_PROVIDER) == true) {
+                          locationManager?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 1f, this)
+                          tvGpsStatus?.text = "  GPS • ACTIVE"
+                      }
+                  } catch (e: Throwable) {}
+              } else if (askPermission) {
+                  try {
+                      requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 101)
+                  } catch (e: Throwable) {}
+              }
+          }
+
+          override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+              super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+              if (requestCode == 101 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                  try { startGpsSpeedTracker(false) } catch (e: Throwable) {}
+              }
+          }
+
+          override fun onLocationChanged(location: Location) {
+              var speedMps = if (location.hasSpeed()) location.speed else 0f
+              val prev = lastGpsLocation
+              if (speedMps <= 0.1f && prev != null) {
+                  val dtSec = (location.time - prev.time) / 1000.0f
+                  if (dtSec in 0.4f..10.0f) {
+                      val dist = prev.distanceTo(location)
+                      if (dist > 1.2f) speedMps = dist / dtSec
+                  }
+              }
+              lastGpsLocation = location
+              val kmh = (speedMps * 3.6f).roundToInt().coerceIn(0, 220)
+              runOnUiThread {
+                  tvSpeed?.text = "$kmh "
+                  val over = kmh > roadLimit
+                  tvSpeed?.setTextColor(if (over) Color.parseColor("#EF4444") else Color.parseColor("#10B981"))
+                  tvGpsStatus?.text = if (over) "  ⚠ OVERSPEED" else "  GPS • $kmh KM/H"
+              }
+          }
+
+          private fun speakSafe(text: String) {
+              Toast.makeText(this, "🔔 $text", Toast.LENGTH_LONG).show()
+              try {
+                  val notifUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                  val r = RingtoneManager.getRingtone(applicationContext, notifUri)
+                  r?.play()
+              } catch (e: Throwable) {}
+          }
+
+          private fun launchPkg(packageName: String) {
+              try {
+                  val intent = packageManager.getLaunchIntentForPackage(packageName)
+                  if (intent != null) {
+                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      startActivity(intent)
+                      return
+                  }
+                  when {
+                      packageName.contains("WIFI_SETTINGS") -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                      packageName.contains("bluetooth") -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                      else -> startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                  }
+              } catch (e: Throwable) {}
+          }
+
+          override fun onDestroy() {
+              isRunning = false
+              try { bgExecutor.shutdownNow() } catch (e: Throwable) {}
+              super.onDestroy()
+          }
+      }
+      EOF
+
+  - name: Set up JDK 17
+    uses: actions/setup-java@v4
+    with:
+      java-version: '17'
+      distribution: 'temurin'
+
+  - name: Setup Gradle
+    uses: gradle/actions/setup-gradle@v4
+    with:
+      gradle-version: '8.4'
+
+  - name: Build Debug APK
+    run: gradle assembleDebug
+
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: Sonal-Leaf-Launcher-APK
+      path: app/build/outputs/apk/debug/app-debug.apk
+
