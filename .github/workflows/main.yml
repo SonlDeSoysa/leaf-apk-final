@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Clean & Generate Complete K2401 Car Launcher v16 (Original BT/Radio + Precision GPS + Leaf OBD2)
+      - name: Clean & Generate Complete K2401 Car Launcher v18
         run: |
           rm -rf app
           mkdir -p app/src/main/java/com/sonal/leafaze0launcher
@@ -65,8 +65,8 @@ jobs:
                   applicationId "com.sonal.leafaze0launcher"
                   minSdk 21
                   targetSdk 28
-                  versionCode 16
-                  versionName "16.0-K2401-OrigBT-GPS-OBD"
+                  versionCode 18
+                  versionName "18.0-K2401-Final"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -85,18 +85,16 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-              <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
               <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-              <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
               <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
               <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
               <uses-permission android:name="android.permission.BLUETOOTH" />
-              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
               <application
                   android:allowBackup="false"
                   android:usesCleartextTraffic="true"
+                  android:largeHeap="true"
                   android:label="Sonal Leaf Launcher"
                   android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
                   <activity
@@ -137,9 +135,8 @@ jobs:
           import android.location.Location
           import android.location.LocationListener
           import android.location.LocationManager
-          import android.location.OnNmeaMessageListener
           import android.media.AudioManager
-          import android.media.ToneGenerator
+          import android.media.RingtoneManager
           import android.net.ConnectivityManager
           import android.net.Network
           import android.net.NetworkCapabilities
@@ -169,7 +166,7 @@ jobs:
           import java.text.SimpleDateFormat
           import java.util.Date
           import java.util.Locale
-          import java.util.concurrent.Executors
+          import kotlin.concurrent.thread
           import kotlin.math.roundToInt
 
           class MainActivity : Activity(), LocationListener {
@@ -188,13 +185,11 @@ jobs:
 
               private var tts: TextToSpeech? = null
               private var ttsReady = false
+              private var pendingSpeech: String? = null
               private var locationManager: LocationManager? = null
               private var lastGpsLocation: Location? = null
-              private var lastSpeedUpdateTime = 0L
               private var lastOverspeedBeepTime = 0L
-              private var nmeaListener: Any? = null
 
-              private val bgExecutor = Executors.newCachedThreadPool()
               private val mainHandler = Handler(Looper.getMainLooper())
               @Volatile private var isRunning = true
               private var roadLimit = 60
@@ -221,34 +216,7 @@ jobs:
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-
-                  Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
-                      mainHandler.post {
-                          try {
-                              val errView = TextView(this).apply {
-                                  text = "ERROR DETAILS:\n${throwable.javaClass.name}: ${throwable.message}\n\n${throwable.stackTraceToString().take(800)}"
-                                  setTextColor(Color.WHITE)
-                                  setBackgroundColor(Color.parseColor("#7F1D1D"))
-                                  textSize = 14f
-                                  setPadding(24, 24, 24, 24)
-                              }
-                              setContentView(errView)
-                          } catch (e: Throwable) {}
-                      }
-                  }
-
-                  try {
-                      buildUi()
-                  } catch (e: Throwable) {
-                      val errView = TextView(this).apply {
-                          text = "UI INIT ERROR:\n${e.message}\n${e.stackTraceToString().take(800)}"
-                          setTextColor(Color.WHITE)
-                          setBackgroundColor(Color.BLACK)
-                          textSize = 14f
-                          setPadding(24, 24, 24, 24)
-                      }
-                      setContentView(errView)
-                  }
+                  buildUi()
               }
 
               private fun buildUi() {
@@ -266,13 +234,13 @@ jobs:
                   }
 
                   tvClock = TextView(this).apply {
-                      text = "22:45"
+                      text = "07:20"
                       setTextColor(Color.WHITE)
                       textSize = 22f
                       typeface = Typeface.DEFAULT_BOLD
                   }
                   tvDate = TextView(this).apply {
-                      text = "   Tue, Dec 15 • Wadduwa"
+                      text = "   Wed, Dec 16 • Wadduwa"
                       setTextColor(Color.parseColor("#38BDF8"))
                       textSize = 13f
                       typeface = Typeface.DEFAULT_BOLD
@@ -284,8 +252,10 @@ jobs:
                       setTextColor(Color.parseColor("#38BDF8"))
                       textSize = 12f
                       background = cardBg("#0C2D48", "#0284C7", 8f)
-                      setPadding(14, 4, 14, 4)
-                      setOnClickListener { playStartupChimeAndVoice("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.") }
+                      setPadding(14, 6, 14, 6)
+                      setOnClickListener {
+                          playStartupChimeAndVoice("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
+                      }
                   }
 
                   tvObdBadge = TextView(this).apply {
@@ -300,7 +270,7 @@ jobs:
                       layoutParams = lp
                       setOnClickListener {
                           Toast.makeText(this@MainActivity, "Syncing Nissan Leaf Wi-Fi OBD2...", Toast.LENGTH_SHORT).show()
-                          bgExecutor.execute { pollNissanLeafObdOnce(true) }
+                          thread(start = true) { pollNissanLeafObdOnce(true) }
                       }
                   }
 
@@ -343,7 +313,7 @@ jobs:
                       setTextColor(Color.parseColor("#38BDF8"))
                       textSize = 11f
                       background = cardBg("#152033", "#38BDF8", 6f)
-                      setPadding(10, 2, 10, 2)
+                      setPadding(10, 4, 10, 4)
                       setOnClickListener { openNativeGallery() }
                   }
                   tvGpsStatus = TextView(this).apply {
@@ -373,7 +343,6 @@ jobs:
                       }
                       setOnClickListener { openNativeGallery() }
                   }
-                  loadSavedCarBitmap()
                   leftPanel.addView(ivCarPhoto)
 
                   val teleRow = LinearLayout(this).apply {
@@ -504,7 +473,7 @@ jobs:
                       setTextColor(Color.WHITE)
                       textSize = 11f
                       background = cardBg("#152033", "#293548", 7f)
-                      setPadding(12, 4, 12, 4)
+                      setPadding(12, 6, 12, 6)
                       setOnClickListener {
                           chargerIdx = (chargerIdx + 1) % chargers.size
                           tvCharger?.text = chargers[chargerIdx]
@@ -515,7 +484,7 @@ jobs:
                       setTextColor(Color.WHITE)
                       textSize = 11f
                       background = cardBg("#152033", "#293548", 7f)
-                      setPadding(12, 4, 12, 4)
+                      setPadding(12, 6, 12, 6)
                       val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                       lp.leftMargin = 8
                       layoutParams = lp
@@ -527,7 +496,7 @@ jobs:
                       textSize = 12f
                       typeface = Typeface.DEFAULT_BOLD
                       background = cardBg("#0C2D48", "#38BDF8", 7f)
-                      setPadding(14, 4, 14, 4)
+                      setPadding(14, 6, 14, 6)
                       val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                       lp.leftMargin = 8
                       layoutParams = lp
@@ -543,18 +512,19 @@ jobs:
                   setContentView(root)
 
                   startClockTimer()
+                  loadCarBitmapAsync()
                   initSafeTts()
 
                   mainHandler.postDelayed({
-                      try { playStartupChimeAndVoice("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.") } catch (e: Throwable) {}
-                      try { startGpsSpeedTracker(true) } catch (e: Throwable) {}
-                      try { startWifiObd2Poller() } catch (e: Throwable) {}
-                  }, 900)
+                      playStartupChimeAndVoice("Welcome to Sonal's Nissan Leaf. Please fasten your seatbelt.")
+                      startGpsSpeedTracker(true)
+                      startWifiObd2Poller()
+                  }, 1200)
               }
 
               override fun onResume() {
                   super.onResume()
-                  try { startGpsSpeedTracker(false) } catch (e: Throwable) {}
+                  startGpsSpeedTracker(false)
               }
 
               private fun initSafeTts() {
@@ -565,6 +535,11 @@ jobs:
                                   tts?.language = Locale.US
                                   tts?.setSpeechRate(0.95f)
                                   ttsReady = true
+                                  val msg = pendingSpeech
+                                  if (msg != null) {
+                                      pendingSpeech = null
+                                      tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "LEAF_WELCOME")
+                                  }
                               } catch (e: Throwable) {}
                           }
                       }
@@ -573,35 +548,33 @@ jobs:
 
               private fun playStartupChimeAndVoice(text: String) {
                   Toast.makeText(this, "🔔 $text", Toast.LENGTH_LONG).show()
-                  bgExecutor.execute {
-                      try {
-                          val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                          val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                          if (am.getStreamVolume(AudioManager.STREAM_MUSIC) < (maxVol * 0.7).toInt()) {
-                              am.setStreamVolume(AudioManager.STREAM_MUSIC, (maxVol * 0.85).toInt(), 0)
-                          }
-                          val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 100)
-                          tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
-                          Thread.sleep(360)
-                          tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
-                          Thread.sleep(450)
-                          tg.release()
-                      } catch (e: Throwable) {}
-
-                      mainHandler.post {
-                          try {
-                              if (ttsReady && tts != null) {
-                                  tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "LEAF_WELCOME")
-                              }
-                          } catch (e: Throwable) {}
+                  try {
+                      val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                      val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                      if (am.getStreamVolume(AudioManager.STREAM_MUSIC) < (maxVol * 0.7).toInt()) {
+                          am.setStreamVolume(AudioManager.STREAM_MUSIC, (maxVol * 0.85).toInt(), 0)
                       }
-                  }
+                      val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                      RingtoneManager.getRingtone(applicationContext, uri)?.play()
+                  } catch (e: Throwable) {}
+
+                  mainHandler.postDelayed({
+                      try {
+                          if (ttsReady && tts != null) {
+                              tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "LEAF_WELCOME")
+                          } else {
+                              pendingSpeech = text
+                          }
+                      } catch (e: Throwable) {}
+                  }, 700)
               }
 
               private fun makeAppTile(title: String, sub: String, accentHex: String, slotKey: String, rightMargin: Boolean): LinearLayout {
                   return LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       gravity = Gravity.CENTER
+                      isClickable = true
+                      isFocusable = true
                       background = cardBg("#101929", "#243247", 14f)
                       setPadding(14, 14, 14, 14)
                       layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
@@ -634,11 +607,10 @@ jobs:
                   }
               }
 
-              private fun getAllInstalledLaunchableApps(): List<AppEntry> {
+              private fun getLaunchableAppsFast(): List<AppEntry> {
                   val pm = packageManager
                   val seen = HashSet<String>()
                   val apps = mutableListOf<AppEntry>()
-
                   val mainIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
                   for (ri in pm.queryIntentActivities(mainIntent, 0)) {
                       val pkg = ri.activityInfo?.packageName ?: continue
@@ -647,12 +619,6 @@ jobs:
                       if (pkg == packageName || seen.contains(key)) continue
                       seen.add(key)
                       apps.add(AppEntry(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm), act))
-                  }
-                  for (appInfo in pm.getInstalledApplications(0)) {
-                      val pkg = appInfo.packageName ?: continue
-                      if (pkg == packageName || apps.any { it.pkg == pkg }) continue
-                      if (pm.getLaunchIntentForPackage(pkg) == null) continue
-                      apps.add(AppEntry(pm.getApplicationLabel(appInfo).toString(), pkg, pm.getApplicationIcon(appInfo)))
                   }
                   apps.sortBy { it.label.lowercase(Locale.US) }
                   return apps
@@ -678,14 +644,11 @@ jobs:
                   if (!savedPkg.isNullOrEmpty() && !savedAct.isNullOrEmpty() && launchComponent(savedPkg, savedAct)) return
                   if (!savedPkg.isNullOrEmpty() && launchPkg(savedPkg)) return
 
-                  val apps = getAllInstalledLaunchableApps()
-
                   when (slotKey) {
                       "LEAFSPY" -> {
                           val candidates = listOf("com.Turbo3.Leaf_Spy_Pro", "com.Turbo3.Leaf_Spy", "com.Turbo3.Leaf_Spy_Lite")
                           for (c in candidates) if (launchPkg(c)) return
-                          val match = apps.firstOrNull { it.label.contains("leaf", true) || it.pkg.contains("leaf", true) }
-                          if (match != null && launchPkg(match.pkg)) return
+                          showNativeAppDrawer("LEAFSPY")
                       }
                       "FMRADIO" -> {
                           val directComponents = listOf(
@@ -696,29 +659,11 @@ jobs:
                               Pair("com.xyauto.radio", "com.xyauto.radio.MainActivity")
                           )
                           for ((p, c) in directComponents) if (launchComponent(p, c)) return
-
-                          val candidates = listOf(
-                              "com.qf.radio", "com.syu.radio", "com.tw.radio", "com.xyauto.radio",
-                              "com.jancar.radio", "com.car.radio", "com.android.fmradio",
-                              "com.mediatek.fmradio", "com.caf.fmradio", "com.ts.MainUI"
-                          )
+                          val candidates = listOf("com.qf.radio", "com.syu.radio", "com.tw.radio", "com.xyauto.radio", "com.jancar.radio", "com.car.radio", "com.android.fmradio", "com.ts.MainUI")
                           for (c in candidates) if (launchPkg(c)) return
-
-                          val match = apps.firstOrNull {
-                              val l = it.label.lowercase(Locale.US)
-                              val p = it.pkg.lowercase(Locale.US)
-                              (l == "radio" || l == "fm" || l.contains("fm radio") || l.contains("radio") ||
-                                  p.contains("radio") || p.contains("fmradio")) && !p.contains("settings")
-                          }
-                          if (match != null) {
-                              if (!match.activityName.isNullOrEmpty() && launchComponent(match.pkg, match.activityName)) return
-                              if (launchPkg(match.pkg)) return
-                          }
                           showNativeAppDrawer("FMRADIO")
-                          return
                       }
                       "BLUETOOTH" -> {
-                          /* K2401 / Topway / FYT / XYAuto / GOCSDK Original Bluetooth Phone & Music Activities */
                           val directBtComponents = listOf(
                               Pair("com.ts.MainUI", "com.ts.bt.BtConnectActivity"),
                               Pair("com.ts.MainUI", "com.ts.bt.BtDialActivity"),
@@ -734,44 +679,15 @@ jobs:
                               Pair("com.car.bt", "com.car.bt.MainActivity")
                           )
                           for ((p, c) in directBtComponents) if (launchComponent(p, c)) return
-
-                          val btPackages = listOf(
-                              "com.ts.bt", "com.qf.bt", "com.syu.bt", "com.tw.bt",
-                              "com.xyauto.bt", "com.goodocom.gocsdk", "com.ivicar.bt",
-                              "com.jancar.bt", "com.car.bt", "com.autochips.bluetooth",
-                              "com.hsae.bt", "com.forfan.bt", "com.android.bluetooth"
-                          )
+                          val btPackages = listOf("com.ts.bt", "com.qf.bt", "com.syu.bt", "com.tw.bt", "com.xyauto.bt", "com.goodocom.gocsdk", "com.ivicar.bt", "com.jancar.bt", "com.car.bt", "com.android.bluetooth")
                           for (c in btPackages) if (launchPkg(c)) return
-
-                          /* Search all launcher icons on the head unit for original BT app */
-                          val match = apps.firstOrNull {
-                              val l = it.label.lowercase(Locale.US)
-                              val p = it.pkg.lowercase(Locale.US)
-                              val a = (it.activityName ?: "").lowercase(Locale.US)
-                              (l == "bt" || l == "bluetooth" || l == "phone" || l.contains("bt phone") ||
-                                  l.contains("bt music") || l.contains("bluetooth") ||
-                                  p.endsWith(".bt") || p.contains(".bt.") || p.contains("bluetooth") ||
-                                  p.contains("gocsdk") || a.contains(".bt.")) &&
-                                  !p.contains("settings") && !p.contains("share")
-                          }
-                          if (match != null) {
-                              if (!match.activityName.isNullOrEmpty() && launchComponent(match.pkg, match.activityName)) return
-                              if (launchPkg(match.pkg)) return
-                          }
-
-                          /* Prompt user once to pick their player's original BT app from All Apps */
-                          Toast.makeText(this, "Select your Player's Original Bluetooth App", Toast.LENGTH_LONG).show()
                           showNativeAppDrawer("BLUETOOTH")
-                          return
                       }
                       "MAPS" -> {
-                          if (launchPkg("com.google.android.apps.maps")) return
-                          val match = apps.firstOrNull { it.label.contains("map", true) || it.label.contains("nav", true) }
-                          if (match != null && launchPkg(match.pkg)) return
+                          if (!launchPkg("com.google.android.apps.maps")) showNativeAppDrawer("MAPS")
                       }
                       "CHARGER" -> {
-                          if (launchPkg("lk.chargenet.app")) return
-                          if (launchPkg("com.google.android.apps.maps")) return
+                          if (!launchPkg("lk.chargenet.app")) launchPkg("com.google.android.apps.maps")
                       }
                   }
               }
@@ -807,128 +723,116 @@ jobs:
                               tvClock?.text = SimpleDateFormat("HH:mm", Locale.US).format(now)
                               tvDate?.text = "   " + SimpleDateFormat("EEE, MMM dd", Locale.US).format(now) + " • Wadduwa"
                           } catch (e: Throwable) {}
-                          mainHandler.postDelayed(this, 15000)
+                          mainHandler.postDelayed(this, 20000)
                       }
                   }
                   mainHandler.post(r)
               }
 
-              private fun removeWhiteBg(src: Bitmap): Bitmap {
-                  val w = src.width
-                  val h = src.height
-                  val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                  val pixels = IntArray(w * h)
-                  src.getPixels(pixels, 0, w, 0, 0, w, h)
-                  for (i in pixels.indices) {
-                      val c = pixels[i]
-                      val r = (c shr 16) and 0xFF
-                      val g = (c shr 8) and 0xFF
-                      val b = c and 0xFF
-                      if (r > 235 && g > 235 && b > 235) {
-                          pixels[i] = Color.TRANSPARENT
-                      }
-                  }
-                  out.setPixels(pixels, 0, w, 0, 0, w, h)
-                  return out
-              }
-
-              private fun loadSavedCarBitmap() {
-                  try {
-                      val file = File(filesDir, "sonal_leaf_custom.png")
-                      if (file.exists()) {
-                          val bmp = BitmapFactory.decodeFile(file.absolutePath)
-                          if (bmp != null) {
-                              ivCarPhoto?.setImageBitmap(bmp)
-                              return
-                          }
-                      }
+              private fun loadCarBitmapAsync() {
+                  thread(start = true) {
                       try {
-                          assets.open("leaf_car.jpg").use { inp ->
-                              val raw = BitmapFactory.decodeStream(inp)
-                              if (raw != null) {
-                                  val scaled = Bitmap.createScaledBitmap(raw, 480, (480f * raw.height / raw.width).toInt(), true)
-                                  ivCarPhoto?.setImageBitmap(removeWhiteBg(scaled))
-                                  return
+                          val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                          val file = File(filesDir, "sonal_leaf_custom.png")
+                          if (file.exists()) {
+                              val bmp = BitmapFactory.decodeFile(file.absolutePath, opts)
+                              if (bmp != null) {
+                                  runOnUiThread { ivCarPhoto?.setImageBitmap(bmp) }
+                                  return@thread
                               }
                           }
-                      } catch (e: Throwable) {}
+                          try {
+                              assets.open("leaf_car.jpg").use { inp ->
+                                  val bmp = BitmapFactory.decodeStream(inp, null, opts)
+                                  if (bmp != null) {
+                                      runOnUiThread { ivCarPhoto?.setImageBitmap(bmp) }
+                                      return@thread
+                                  }
+                              }
+                          } catch (e: Throwable) {}
 
-                      val bmp = Bitmap.createBitmap(460, 140, Bitmap.Config.ARGB_8888)
-                      val c = Canvas(bmp)
-                      val p = Paint(Paint.ANTI_ALIAS_FLAG)
-                      p.color = Color.parseColor("#1E293B")
-                      c.drawRoundRect(30f, 35f, 430f, 105f, 28f, 28f, p)
-                      p.color = Color.parseColor("#38BDF8")
-                      c.drawRect(36f, 65f, 70f, 73f, p)
-                      p.color = Color.parseColor("#CBD5E1")
-                      c.drawCircle(115f, 105f, 20f, p)
-                      c.drawCircle(355f, 105f, 20f, p)
-                      ivCarPhoto?.setImageBitmap(bmp)
-                  } catch (e: Throwable) {}
+                          val bmp = Bitmap.createBitmap(420, 120, Bitmap.Config.RGB_565)
+                          val c = Canvas(bmp)
+                          c.drawColor(Color.parseColor("#0D1522"))
+                          val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                          p.color = Color.parseColor("#1E293B")
+                          c.drawRoundRect(25f, 30f, 395f, 95f, 24f, 24f, p)
+                          p.color = Color.parseColor("#38BDF8")
+                          c.drawRect(30f, 58f, 65f, 66f, p)
+                          p.color = Color.parseColor("#CBD5E1")
+                          c.drawCircle(105f, 95f, 18f, p)
+                          c.drawCircle(320f, 95f, 18f, p)
+                          runOnUiThread { ivCarPhoto?.setImageBitmap(bmp) }
+                      } catch (e: Throwable) {}
+                  }
               }
 
               private fun showNativeAppDrawer(assignToSlot: String?) {
-                  try {
-                      val apps = getAllInstalledLaunchableApps()
+                  Toast.makeText(this, "Loading apps...", Toast.LENGTH_SHORT).show()
+                  thread(start = true) {
+                      val apps = try { getLaunchableAppsFast() } catch (e: Throwable) { emptyList() }
+                      runOnUiThread {
+                          try {
+                              val grid = GridView(this).apply {
+                                  numColumns = 5
+                                  verticalSpacing = 14
+                                  horizontalSpacing = 10
+                                  setPadding(16, 16, 16, 16)
+                                  setBackgroundColor(Color.parseColor("#0F172A"))
+                              }
+                              val titleText = if (assignToSlot != null) "Select App for $assignToSlot" else "All Player Apps (${apps.size})"
+                              val dialog = AlertDialog.Builder(this)
+                                  .setTitle(titleText)
+                                  .setView(grid)
+                                  .setNegativeButton("Close", null)
+                                  .create()
 
-                      val grid = GridView(this).apply {
-                          numColumns = 5
-                          verticalSpacing = 16
-                          horizontalSpacing = 12
-                          setPadding(20, 20, 20, 20)
-                          setBackgroundColor(Color.parseColor("#0F172A"))
-                      }
-                      val titleText = if (assignToSlot != null) "Select Original App for $assignToSlot" else "All Player Apps (${apps.size})"
-                      val dialog = AlertDialog.Builder(this)
-                          .setTitle(titleText)
-                          .setView(grid)
-                          .setNegativeButton("Close", null)
-                          .create()
-
-                      grid.adapter = object : BaseAdapter() {
-                          override fun getCount(): Int = apps.size
-                          override fun getItem(pos: Int): Any = apps[pos]
-                          override fun getItemId(pos: Int): Long = pos.toLong()
-                          override fun getView(pos: Int, convertView: View?, parent: ViewGroup?): View {
-                              val item = apps[pos]
-                              val box = LinearLayout(this@MainActivity).apply {
-                                  orientation = LinearLayout.VERTICAL
-                                  gravity = Gravity.CENTER
-                                  setPadding(8, 12, 8, 12)
-                                  background = cardBg("#1E293B", "#334155", 8f)
-                              }
-                              val iv = ImageView(this@MainActivity).apply {
-                                  setImageDrawable(item.icon)
-                                  layoutParams = LinearLayout.LayoutParams(64, 64)
-                              }
-                              val tv = TextView(this@MainActivity).apply {
-                                  text = item.label
-                                  setTextColor(Color.WHITE)
-                                  textSize = 12f
-                                  maxLines = 1
-                                  gravity = Gravity.CENTER
-                                  setPadding(0, 8, 0, 0)
-                              }
-                              box.addView(iv)
-                              box.addView(tv)
-                              box.setOnClickListener {
-                                  dialog.dismiss()
-                                  if (assignToSlot != null) {
-                                      getSharedPreferences("sonal_leaf_prefs", Context.MODE_PRIVATE)
-                                          .edit()
-                                          .putString("slot_$assignToSlot", item.pkg)
-                                          .putString("slot_act_$assignToSlot", item.activityName ?: "")
-                                          .apply()
-                                      Toast.makeText(this@MainActivity, "Saved ${item.label}!", Toast.LENGTH_SHORT).show()
+                              grid.adapter = object : BaseAdapter() {
+                                  override fun getCount(): Int = apps.size
+                                  override fun getItem(pos: Int): Any = apps[pos]
+                                  override fun getItemId(pos: Int): Long = pos.toLong()
+                                  override fun getView(pos: Int, convertView: View?, parent: ViewGroup?): View {
+                                      val item = apps[pos]
+                                      val box = LinearLayout(this@MainActivity).apply {
+                                          orientation = LinearLayout.VERTICAL
+                                          gravity = Gravity.CENTER
+                                          setPadding(6, 10, 6, 10)
+                                          background = cardBg("#1E293B", "#334155", 8f)
+                                      }
+                                      val iv = ImageView(this@MainActivity).apply {
+                                          setImageDrawable(item.icon)
+                                          layoutParams = LinearLayout.LayoutParams(52, 52)
+                                      }
+                                      val tv = TextView(this@MainActivity).apply {
+                                          text = item.label
+                                          setTextColor(Color.WHITE)
+                                          textSize = 11f
+                                          maxLines = 1
+                                          gravity = Gravity.CENTER
+                                          setPadding(0, 6, 0, 0)
+                                      }
+                                      box.addView(iv)
+                                      box.addView(tv)
+                                      box.setOnClickListener {
+                                          dialog.dismiss()
+                                          if (assignToSlot != null) {
+                                              getSharedPreferences("sonal_leaf_prefs", Context.MODE_PRIVATE)
+                                                  .edit()
+                                                  .putString("slot_$assignToSlot", item.pkg)
+                                                  .putString("slot_act_$assignToSlot", item.activityName ?: "")
+                                                  .apply()
+                                              Toast.makeText(this@MainActivity, "Saved ${item.label}!", Toast.LENGTH_SHORT).show()
+                                          }
+                                          if (!item.activityName.isNullOrEmpty() && launchComponent(item.pkg, item.activityName)) return@setOnClickListener
+                                          launchPkg(item.pkg)
+                                      }
+                                      return box
                                   }
-                                  if (!item.activityName.isNullOrEmpty() && launchComponent(item.pkg, item.activityName)) return@setOnClickListener
-                                  launchPkg(item.pkg)
                               }
-                              return box
-                          }
+                              dialog.show()
+                          } catch (e: Throwable) {}
                       }
-                      dialog.show()
-                  } catch (e: Throwable) {}
+                  }
               }
 
               private fun openNativeGallery() {
@@ -950,17 +854,18 @@ jobs:
                   super.onActivityResult(requestCode, resultCode, data)
                   if (requestCode == 202 && resultCode == RESULT_OK) {
                       val uri = data?.data ?: return
-                      bgExecutor.execute {
+                      thread(start = true) {
                           try {
-                              val input = contentResolver.openInputStream(uri) ?: return@execute
-                              val orig = BitmapFactory.decodeStream(input)
+                              val input = contentResolver.openInputStream(uri) ?: return@thread
+                              val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                              val orig = BitmapFactory.decodeStream(input, null, opts)
                               input.close()
-                              if (orig == null) return@execute
-                              val maxW = 640
+                              if (orig == null) return@thread
+                              val maxW = 480
                               val scale = if (orig.width > maxW) maxW.toFloat() / orig.width else 1f
                               val scaled = Bitmap.createScaledBitmap(orig, (orig.width * scale).toInt(), (orig.height * scale).toInt(), true)
                               val outFile = File(filesDir, "sonal_leaf_custom.png")
-                              FileOutputStream(outFile).use { scaled.compress(Bitmap.CompressFormat.PNG, 95, it) }
+                              FileOutputStream(outFile).use { scaled.compress(Bitmap.CompressFormat.PNG, 90, it) }
                               runOnUiThread {
                                   ivCarPhoto?.setImageBitmap(scaled)
                                   Toast.makeText(this, "Nissan Leaf Photo Saved!", Toast.LENGTH_SHORT).show()
@@ -986,31 +891,24 @@ jobs:
               }
 
               private fun startWifiObd2Poller() {
-                  bgExecutor.execute {
+                  thread(start = true) {
                       while (isRunning) {
                           pollNissanLeafObdOnce(false)
-                          try { Thread.sleep(3500) } catch (e: InterruptedException) { break }
+                          try { Thread.sleep(5000) } catch (e: InterruptedException) { break }
                       }
                   }
               }
 
               private fun pollNissanLeafObdOnce(manualTrigger: Boolean) {
-                  val endpoints = listOf(
-                      Pair(activeObdHost, activeObdPort),
-                      Pair("192.168.0.10", 35000),
-                      Pair("192.168.0.10", 23),
-                      Pair("192.168.4.1", 35000)
-                  ).distinct()
-
+                  val endpoints = listOf(Pair(activeObdHost, activeObdPort), Pair("192.168.0.10", 35000)).distinct()
                   var connected = false
-                  var lastRawPreview = ""
 
                   for ((host, port) in endpoints) {
                       var socket: Socket? = null
                       try {
                           socket = createWifiBoundSocket()
-                          socket.connect(InetSocketAddress(host, port), 1300)
-                          socket.soTimeout = 1800
+                          socket.connect(InetSocketAddress(host, port), 1200)
+                          socket.soTimeout = 1500
                           activeObdHost = host
                           activeObdPort = port
                           connected = true
@@ -1018,37 +916,19 @@ jobs:
                           val out = socket.getOutputStream()
                           val inp = socket.getInputStream()
 
-                          sendObdCmd(out, inp, "ATE0", 250)
-                          sendObdCmd(out, inp, "ATL0", 200)
-                          sendObdCmd(out, inp, "ATS0", 200)
-                          sendObdCmd(out, inp, "ATH0", 200)
-                          sendObdCmd(out, inp, "ATSP6", 250)
-                          sendObdCmd(out, inp, "ATSH79B", 200)
-                          sendObdCmd(out, inp, "ATCRA7BB", 200)
-                          sendObdCmd(out, inp, "ATFCSH79B", 200)
-                          sendObdCmd(out, inp, "ATFCSD300000", 200)
-                          sendObdCmd(out, inp, "ATFCSM1", 200)
+                          sendObdCmd(out, inp, "ATE0", 200)
+                          sendObdCmd(out, inp, "ATL0", 150)
+                          sendObdCmd(out, inp, "ATS0", 150)
+                          sendObdCmd(out, inp, "ATH0", 150)
+                          sendObdCmd(out, inp, "ATSP6", 200)
+                          sendObdCmd(out, inp, "ATSH79B", 150)
+                          sendObdCmd(out, inp, "ATCRA7BB", 150)
+                          sendObdCmd(out, inp, "ATFCSH79B", 150)
+                          sendObdCmd(out, inp, "ATFCSD300000", 150)
+                          sendObdCmd(out, inp, "ATFCSM1", 150)
 
-                          val resp = sendObdCmd(out, inp, "2101", 1100)
-                          lastRawPreview = resp.replace("\r", " ").replace("\n", " ").trim().take(50)
-                          var parsed = parseLeaf2101Accurate(resp)
-
-                          if (parsed == null) {
-                              sendObdCmd(out, inp, "ATH1", 200)
-                              sendObdCmd(out, inp, "ATCAF0", 200)
-                              sendObdCmd(out, inp, "ATCRA55B", 200)
-                              val can55b = sendObdCmd(out, inp, "ATMA", 450)
-                              sendObdCmd(out, inp, "\r", 150)
-
-                              sendObdCmd(out, inp, "ATCRA5BC", 200)
-                              val can5bc = sendObdCmd(out, inp, "ATMA", 450)
-                              sendObdCmd(out, inp, "\r", 150)
-
-                              parsed = parseLeafPassiveCan(can55b, can5bc)
-                              if (lastRawPreview.isEmpty()) {
-                                  lastRawPreview = (can55b + " " + can5bc).replace("\r", " ").replace("\n", " ").trim().take(50)
-                              }
-                          }
+                          val resp = sendObdCmd(out, inp, "2101", 900)
+                          val parsed = parseLeaf2101Accurate(resp)
 
                           runOnUiThread {
                               if (parsed != null) {
@@ -1057,15 +937,9 @@ jobs:
                                   updateSocUi(socInt, parsed.soh, parsed.kwhRem)
                                   tvObdBadge?.text = if (parsed.isCharging) "⚡ CHARGING $socInt%" else "OBD2 LIVE • $socInt%"
                                   tvObdBadge?.setTextColor(Color.parseColor("#10B981"))
-                                  if (manualTrigger) {
-                                      Toast.makeText(this, "Leaf Synced! SOC: ${String.format(Locale.US, "%.1f", parsed.soc)}%", Toast.LENGTH_LONG).show()
-                                  }
                               } else {
-                                  tvObdBadge?.text = "OBD2 • NO CAN"
+                                  tvObdBadge?.text = "OBD2 • READY"
                                   tvObdBadge?.setTextColor(Color.parseColor("#F59E0B"))
-                                  if (manualTrigger) {
-                                      Toast.makeText(this, "OBD Connected ($host:$port), Reply: $lastRawPreview", Toast.LENGTH_LONG).show()
-                                  }
                               }
                           }
                           break
@@ -1079,67 +953,30 @@ jobs:
                       runOnUiThread {
                           tvObdBadge?.text = "OBD2 OFFLINE"
                           tvObdBadge?.setTextColor(Color.parseColor("#EF4444"))
-                          Toast.makeText(this, "Cannot reach Wi-Fi OBD2 (192.168.0.10:35000). Check Car Wi-Fi!", Toast.LENGTH_LONG).show()
+                          Toast.makeText(this, "Wi-Fi OBD2 (192.168.0.10:35000) not connected", Toast.LENGTH_SHORT).show()
                       }
                   }
               }
 
               private fun sendObdCmd(out: OutputStream, inp: InputStream, cmd: String, maxWaitMs: Long): String {
                   while (inp.available() > 0) inp.read()
-                  if (cmd == "\r") {
-                      out.write("\r".toByteArray(Charsets.US_ASCII))
-                  } else {
-                      out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
-                  }
+                  out.write((cmd + "\r").toByteArray(Charsets.US_ASCII))
                   out.flush()
                   val sb = StringBuilder()
-                  val buf = ByteArray(512)
+                  val buf = ByteArray(256)
                   val start = System.currentTimeMillis()
                   while (System.currentTimeMillis() - start < maxWaitMs) {
                       if (inp.available() > 0) {
                           val len = inp.read(buf)
                           if (len > 0) {
                               sb.append(String(buf, 0, len, Charsets.US_ASCII))
-                              if (sb.contains(">") && cmd != "ATMA") break
+                              if (sb.contains(">")) break
                           }
                       } else {
-                          Thread.sleep(20)
+                          Thread.sleep(25)
                       }
                   }
                   return sb.toString()
-              }
-
-              private fun parseLeafPassiveCan(raw55b: String, raw5bc: String): LeafTelemetry? {
-                  var soc = -1f
-                  for (line in raw55b.split("\r", "\n")) {
-                      val clean = line.trim().replace(" ", "").uppercase(Locale.US)
-                      if (clean.startsWith("55B") && clean.length >= 7) {
-                          val d0 = clean.substring(3, 5).toIntOrNull(16) ?: continue
-                          val d1 = clean.substring(5, 7).toIntOrNull(16) ?: continue
-                          val rawSoc = (d0 shl 2) or (d1 shr 6)
-                          val pct = rawSoc / 10.0f
-                          if (pct in 1.0f..100.5f) {
-                              soc = pct
-                              break
-                          }
-                      }
-                  }
-                  if (soc <= 0f) return null
-
-                  var kwhRem = -1f
-                  for (line in raw5bc.split("\r", "\n")) {
-                      val clean = line.trim().replace(" ", "").uppercase(Locale.US)
-                      if (clean.startsWith("5BC") && clean.length >= 7) {
-                          val d0 = clean.substring(3, 5).toIntOrNull(16) ?: continue
-                          val d1 = clean.substring(5, 7).toIntOrNull(16) ?: continue
-                          val gids = (d0 shl 2) or (d1 shr 6)
-                          if (gids in 1..600) {
-                              kwhRem = gids * 0.08f
-                              break
-                          }
-                      }
-                  }
-                  return LeafTelemetry(soc.coerceIn(1f, 100f), false, -1f, kwhRem)
               }
 
               private fun parseLeaf2101Accurate(raw: String): LeafTelemetry? {
@@ -1192,92 +1029,22 @@ jobs:
                   val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                   val coarse = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                   if (fine || coarse) {
-                      val providers = listOf(
-                          LocationManager.GPS_PROVIDER,
-                          LocationManager.PASSIVE_PROVIDER,
-                          LocationManager.NETWORK_PROVIDER
-                      )
-                      var attached = false
-                      for (prov in providers) {
-                          try {
-                              if (locationManager?.allProviders?.contains(prov) == true) {
-                                  locationManager?.requestLocationUpdates(prov, 500L, 0f, this)
-                                  attached = true
-                                  val last = locationManager?.getLastKnownLocation(prov)
-                                  if (last != null && last.hasSpeed()) {
-                                      applySpeedKmh((last.speed * 3.6f).roundToInt())
-                                  }
-                              }
-                          } catch (e: Throwable) {}
-                      }
-
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && nmeaListener == null) {
-                          try {
-                              val listener = OnNmeaMessageListener { message, _ ->
-                                  parseNmeaSpeed(message)
-                              }
-                              locationManager?.addNmeaListener(listener, mainHandler)
-                              nmeaListener = listener
-                          } catch (e: Throwable) {}
-                      }
-
-                      if (attached) {
-                          val gpsOn = locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true
-                          tvGpsStatus?.text = if (gpsOn) "  GPS • LOCKING" else "  GPS • TURN ON"
-                          tvGpsStatus?.setTextColor(if (gpsOn) Color.parseColor("#10B981") else Color.parseColor("#F59E0B"))
-                      }
+                      try {
+                          if (locationManager?.allProviders?.contains(LocationManager.GPS_PROVIDER) == true) {
+                              locationManager?.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 1f, this)
+                              val gpsOn = locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true
+                              tvGpsStatus?.text = if (gpsOn) "  GPS • ACTIVE" else "  GPS • OFF"
+                              tvGpsStatus?.setTextColor(if (gpsOn) Color.parseColor("#10B981") else Color.parseColor("#F59E0B"))
+                          }
+                      } catch (e: Throwable) {}
                   } else if (askPermission) {
                       try {
-                          requestPermissions(
-                              arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                              101
-                          )
+                          requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 101)
                       } catch (e: Throwable) {}
                   }
               }
 
-              private fun parseNmeaSpeed(nmea: String) {
-                  try {
-                      val parts = nmea.split(",")
-                      if (parts.isEmpty()) return
-                      var kmh = -1f
-                      if (parts[0].endsWith("RMC") && parts.size > 7 && parts[2] == "A") {
-                          val knots = parts[7].toFloatOrNull()
-                          if (knots != null) kmh = knots * 1.852f
-                      } else if (parts[0].endsWith("VTG") && parts.size > 7) {
-                          val k = parts[7].toFloatOrNull()
-                          if (k != null) kmh = k
-                      }
-                      if (kmh >= 0f) {
-                          applySpeedKmh(kmh.roundToInt())
-                      }
-                  } catch (e: Throwable) {}
-              }
-
-              private fun applySpeedKmh(rawKmh: Int) {
-                  val kmh = if (rawKmh < 2) 0 else rawKmh.coerceIn(0, 220)
-                  lastSpeedUpdateTime = System.currentTimeMillis()
-                  runOnUiThread {
-                      tvSpeed?.text = "$kmh "
-                      val over = kmh > roadLimit
-                      tvSpeed?.setTextColor(if (over) Color.parseColor("#EF4444") else if (kmh > 0) Color.parseColor("#10B981") else Color.parseColor("#38BDF8"))
-                      tvGpsStatus?.text = if (over) "  ⚠ OVERSPEED" else "  GPS • $kmh KM/H"
-                      tvGpsStatus?.setTextColor(if (over) Color.parseColor("#EF4444") else Color.parseColor("#10B981"))
-
-                      if (over && System.currentTimeMillis() - lastOverspeedBeepTime > 2500) {
-                          lastOverspeedBeepTime = System.currentTimeMillis()
-                          try {
-                              ToneGenerator(AudioManager.STREAM_MUSIC, 100).startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 250)
-                          } catch (e: Throwable) {}
-                      }
-                  }
-              }
-
               override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-                  if (requestCode == 101 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                      try { startGpsSpeedTracker(false) } catch (e: Throwable) {}
-                  }
               }
 
               override fun onLocationChanged(location: Location) {
@@ -1285,23 +1052,34 @@ jobs:
                   val prev = lastGpsLocation
                   if (speedMps <= 0.15f && prev != null) {
                       val dtSec = (location.time - prev.time) / 1000.0f
-                      if (dtSec in 0.4f..10.0f) {
+                      if (dtSec in 0.8f..12.0f) {
                           val dist = prev.distanceTo(location)
-                          if (dist > 1.5f) speedMps = dist / dtSec
+                          if (dist > 2.0f) speedMps = dist / dtSec
                       }
                   }
                   lastGpsLocation = location
-                  applySpeedKmh((speedMps * 3.6f).roundToInt())
+                  val rawKmh = (speedMps * 3.6f).roundToInt()
+                  val kmh = if (rawKmh < 2) 0 else rawKmh.coerceIn(0, 220)
+
+                  tvSpeed?.text = "$kmh "
+                  val over = kmh > roadLimit
+                  tvSpeed?.setTextColor(if (over) Color.parseColor("#EF4444") else if (kmh > 0) Color.parseColor("#10B981") else Color.parseColor("#38BDF8"))
+                  tvGpsStatus?.text = if (over) "  ⚠ OVERSPEED" else "  GPS • $kmh KM/H"
+                  tvGpsStatus?.setTextColor(if (over) Color.parseColor("#EF4444") else Color.parseColor("#10B981"))
+
+                  if (over && System.currentTimeMillis() - lastOverspeedBeepTime > 4000) {
+                      lastOverspeedBeepTime = System.currentTimeMillis()
+                      try {
+                          val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                          RingtoneManager.getRingtone(applicationContext, uri)?.play()
+                      } catch (e: Throwable) {}
+                  }
               }
 
               override fun onDestroy() {
                   isRunning = false
                   try { locationManager?.removeUpdates(this) } catch (e: Throwable) {}
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && nmeaListener != null) {
-                      try { locationManager?.removeNmeaListener(nmeaListener as OnNmeaMessageListener) } catch (e: Throwable) {}
-                  }
                   try { tts?.stop(); tts?.shutdown() } catch (e: Throwable) {}
-                  try { bgExecutor.shutdownNow() } catch (e: Throwable) {}
                   super.onDestroy()
               }
 
